@@ -1,3 +1,5 @@
 # Test harness: Home Assistant 2026.10.4 and the frontend release it pins.
 pytest-homeassistant-custom-component==0.13.375
 home-assistant-frontend==20260930.5
+# The harness patches a function that 10.0 no longer has; this is the version Home Assistant pins.
+habluetooth==7.1.2
