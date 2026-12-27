@@ -389,7 +389,7 @@ async def test_repair_off_only_reports(
     await advance(hass, freezer, minutes=6)
     assert house.modes == []
     assert hass.states.get("binary_sensor.bedroom_heating_fault").state == "on"
-    switch = "switch.preset_heating_schedule_repair_heating_faults"
+    switch = "switch.harmony_heating_repair_heating_faults"
     assert hass.states.get(switch).state == "off"
     await hass.services.async_call("switch", "turn_on", {"entity_id": switch}, blocking=True)
     await advance(hass, freezer, seconds=2)

@@ -1,4 +1,4 @@
-// Preset Heating Schedule – sidebar panel, built with Lit.
+// HArmony Heating – sidebar panel, built with Lit.
 // Talks to the integration over its websocket API (preset_schedule/*) and
 // reads live thermostat states from hass.
 import { LitElement, css, html } from "lit";

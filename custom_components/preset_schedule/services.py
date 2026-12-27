@@ -27,7 +27,7 @@ IMPORT_SCHEMA = vol.Schema(
 
 def _engine(hass: HomeAssistant) -> ScheduleEngine:
     if (engine := get_engine(hass)) is None:
-        raise HomeAssistantError("Preset Heating Schedule is not loaded")
+        raise HomeAssistantError("HArmony Heating is not loaded")
     return engine
 
 

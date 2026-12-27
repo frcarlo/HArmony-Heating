@@ -1,4 +1,4 @@
-"""Preset Heating Schedule: weekly plans that switch thermostat presets per zone."""
+"""HArmony Heating: weekly plans that switch thermostat presets per zone."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv, device_registry as dr
 from homeassistant.helpers.typing import ConfigType
 
-from .const import DOMAIN, TITLE
+from .const import DOMAIN, OLD_TITLE, TITLE
 from .engine import ScheduleEngine
 from .panel import async_register_panel, async_unregister_panel
 from .services import async_setup_services
@@ -35,6 +35,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: PresetScheduleConfigEntry) -> bool:
+    if entry.title == OLD_TITLE:
+        hass.config_entries.async_update_entry(entry, title=TITLE)
     store = ScheduleStore(hass)
     await store.async_load()
     engine = ScheduleEngine(hass, entry, store)

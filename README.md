@@ -1,9 +1,13 @@
-# Preset Heating Schedule
+# HArmony Heating
 
 Weekly heating plans for Home Assistant that switch thermostat **presets** per zone instead of setting
 temperatures. It was made for [Versatile Thermostat](https://github.com/jmcollin78/versatile_thermostat) (VTherm),
 where the temperatures live in the thermostat's presets (`frost`, `eco`, `comfort`, `boost`) and a plan only has to
 say which preset is on. It works with any `climate` entity that has preset modes.
+
+It belongs to the HArmony family with [HArmony 3D](https://github.com/frcarlo/HArmony-3D) and
+[HArmony Strategy](https://github.com/frcarlo/ha-auto-dashboard), and works without them. Up to version 0.3.0 it was called
+*Preset Heating Schedule*. The domain is still `preset_schedule`, so entities, plans and automations stay as they are.
 
 A sidebar panel shows each zone's week as a timeline, in steps of 15 minutes.
 
@@ -33,7 +37,7 @@ A sidebar panel shows each zone's week as a timeline, in steps of 15 minutes.
 
 ## Installation
 
-HACS: add this repository as a custom repository (type *Integration*), install *Preset Heating Schedule*, restart Home
+HACS: add this repository as a custom repository (type *Integration*), install *HArmony Heating*, restart Home
 Assistant, then add the integration under *Settings → Devices & services*. Manually: copy
 `custom_components/preset_schedule` into your `config/custom_components` and restart.
 

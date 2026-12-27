@@ -1,7 +1,7 @@
 {
   "name": "preset-schedule-panel",
   "private": true,
-  "description": "Sidebar panel of the Preset Heating Schedule integration, built with Lit",
+  "description": "Sidebar panel of the HArmony Heating integration, built with Lit",
   "type": "module",
   "scripts": {
     "build": "esbuild src/panel.js --bundle --format=esm --target=es2021 --minify --legal-comments=none --outfile=../custom_components/preset_schedule/frontend/preset-schedule-panel.js",

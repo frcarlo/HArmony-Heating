@@ -2,13 +2,13 @@
   "config": {
     "step": {
       "user": {
-        "title": "Preset Heating Schedule",
+        "title": "HArmony Heating",
         "description": "Weekly plans that switch thermostat presets per zone. Zones and plans are set up in the Heating schedule panel."
       }
     },
     "abort": {
-      "already_configured": "Preset Heating Schedule is already set up.",
-      "single_instance_allowed": "Preset Heating Schedule is already set up."
+      "already_configured": "HArmony Heating is already set up.",
+      "single_instance_allowed": "HArmony Heating is already set up."
     }
   },
   "entity": {

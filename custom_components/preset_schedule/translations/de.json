@@ -2,13 +2,13 @@
   "config": {
     "step": {
       "user": {
-        "title": "Preset Heating Schedule",
+        "title": "HArmony Heating",
         "description": "Wochenpläne, die je Zone die Presets der Thermostate schalten. Zonen und Pläne richtest du im Panel „Heizplan“ ein."
       }
     },
     "abort": {
-      "already_configured": "Preset Heating Schedule ist schon eingerichtet.",
-      "single_instance_allowed": "Preset Heating Schedule ist schon eingerichtet."
+      "already_configured": "HArmony Heating ist schon eingerichtet.",
+      "single_instance_allowed": "HArmony Heating ist schon eingerichtet."
     }
   },
   "entity": {

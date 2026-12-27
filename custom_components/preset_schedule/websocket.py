@@ -47,7 +47,7 @@ def ws_subscribe(
 ) -> None:
     """Send the full state now and whenever it changes."""
     if (engine := get_engine(hass)) is None:
-        connection.send_error(msg["id"], "not_loaded", "Preset Heating Schedule is not loaded")
+        connection.send_error(msg["id"], "not_loaded", "HArmony Heating is not loaded")
         return
 
     @callback
@@ -68,7 +68,7 @@ async def _run(
     action: Callable[[ScheduleEngine], Awaitable[Any]],
 ) -> None:
     if (engine := get_engine(hass)) is None:
-        connection.send_error(msg["id"], "not_loaded", "Preset Heating Schedule is not loaded")
+        connection.send_error(msg["id"], "not_loaded", "HArmony Heating is not loaded")
         return
     try:
         result = await action(engine)

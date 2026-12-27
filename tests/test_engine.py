@@ -98,7 +98,7 @@ async def setup(
             "zones": zones if zones is not None else [LIVING, BEDROOM],
         },
     }
-    entry = MockConfigEntry(domain=DOMAIN, unique_id=DOMAIN, title="Preset Heating Schedule")
+    entry = MockConfigEntry(domain=DOMAIN, unique_id=DOMAIN, title="HArmony Heating")
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
@@ -265,14 +265,14 @@ async def test_presence_away_and_back(
     hass.states.async_set("person.two", "Work")
     await advance(hass, freezer, minutes=9)
     assert fake.calls == []
-    assert hass.states.get("sensor.preset_heating_schedule_presence").state == "home"
+    assert hass.states.get("sensor.harmony_heating_presence").state == "home"
     await advance(hass, freezer, minutes=1, seconds=1)
     assert sorted(fake.calls) == [
         ("climate.bedroom", "eco"),
         ("climate.kitchen", "eco"),
         ("climate.living", "eco"),
     ]
-    assert hass.states.get("sensor.preset_heating_schedule_presence").state == "away"
+    assert hass.states.get("sensor.harmony_heating_presence").state == "away"
 
     fake.calls.clear()
     hass.states.async_set("person.two", "home")
@@ -285,7 +285,7 @@ async def test_presence_away_and_back(
     await hass.services.async_call(
         "select",
         "select_option",
-        {"entity_id": "select.preset_heating_schedule_presence_mode", "option": "away"},
+        {"entity_id": "select.harmony_heating_presence_mode", "option": "away"},
         blocking=True,
     )
     await hass.async_block_till_done()
@@ -324,7 +324,7 @@ async def test_dry_run_then_control_on(
     await hass.services.async_call(
         "switch",
         "turn_on",
-        {"entity_id": "switch.preset_heating_schedule_control_thermostats"},
+        {"entity_id": "switch.harmony_heating_control_thermostats"},
         blocking=True,
     )
     await hass.async_block_till_done()

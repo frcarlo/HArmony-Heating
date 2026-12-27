@@ -1,9 +1,11 @@
-"""Constants for Preset Heating Schedule."""
+"""Constants for HArmony Heating."""
 
 from __future__ import annotations
 
 DOMAIN = "preset_schedule"
-TITLE = "Preset Heating Schedule"
+TITLE = "HArmony Heating"
+# Until 0.3.0. An entry that still has it as its title gets the new one.
+OLD_TITLE = "Preset Heating Schedule"
 
 STORAGE_KEY = DOMAIN
 STORAGE_VERSION = 1

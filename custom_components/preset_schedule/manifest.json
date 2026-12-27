@@ -1,15 +1,15 @@
 {
   "domain": "preset_schedule",
-  "name": "Preset Heating Schedule",
+  "name": "HArmony Heating",
   "after_dependencies": ["person", "schedule"],
   "codeowners": ["@frcarlo"],
   "config_flow": true,
   "dependencies": ["frontend", "http", "panel_custom", "websocket_api"],
-  "documentation": "https://github.com/frcarlo/ha-preset-schedule",
+  "documentation": "https://github.com/frcarlo/HArmony-Heating",
   "integration_type": "service",
   "iot_class": "calculated",
-  "issue_tracker": "https://github.com/frcarlo/ha-preset-schedule/issues",
+  "issue_tracker": "https://github.com/frcarlo/HArmony-Heating/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "0.3.0"
+  "version": "0.3.1"
 }
