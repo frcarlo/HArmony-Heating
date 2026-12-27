@@ -23,6 +23,9 @@ A sidebar panel shows each zone's week as a timeline, in steps of 15 minutes.
   not count. A select entity forces home or away, for example on holiday.
 - **After a restart**, and when a thermostat comes back after being unavailable, it is set to the plan's preset
   (keeping manual and kept presets).
+- **Back on after a restart**: a thermostat that was heating before and comes back switched off is switched on again.
+- **Heating faults**: notices when a Versatile Thermostat asks for heat but the thermostat beneath it does not follow,
+  switches it off and on once, and keeps a log in the panel. If that does not help, it shows up under *Repairs*.
 - **Dry run**: with *Control thermostats* off nothing is set; the panel shows what would be set. Use it to compare
   with an existing automation before switching over.
 - **Import from schedule helpers**: each `schedule` helper becomes a zone (inside a block comfort, outside eco), and
@@ -43,10 +46,12 @@ zone, check the plans in dry run, and turn on **Control thermostats**.
 | --- | --- |
 | `switch.…_control_thermostats` | Off: dry run, nothing is set. |
 | `switch.…_boost_window` | Turns the boost window on or off (for example in school holidays). |
+| `switch.…_repair_heating_faults` | Off: faults are only reported, nothing is switched off or on. |
 | `select.…_presence_mode` | Automatic, home or away. |
 | `sensor.…_presence` | Home or away, as the scheduler sees it. |
 | `sensor.<zone>_preset` | The preset the zone wants now; attributes `next_change`, `next_preset`, `manual`, `kept`. |
 | `switch.<zone>_schedule` | Off: the zone's thermostats are left alone. |
+| `binary_sensor.<zone>_heating_fault` | On while a thermostat of the zone has a fault; attributes `thermostats`, `reasons`. |
 | `button.<zone>_back_to_schedule` | Ends manual and kept presets in the zone. |
 
 ## Actions
@@ -76,6 +81,20 @@ The zone's wanted preset is worked out from three things, in this order:
 Thermostats are set when the wanted preset changes (block change, boost start or end, coming home, leaving), when the
 plan is edited, after a restart and when a thermostat comes back. A thermostat on eco or comfort, or on a preset the
 scheduler set itself, follows the plan. Preset `none` is a manual change. Frost or boost set by someone else is kept.
+
+## Heating faults
+
+A fault is reported when it lasts 5 minutes. The thermostat must be in heat mode, at least 0.5° below its target, with
+no window open and VTherm's safety mode off. Then one of these is a fault:
+
+- the thermostat beneath it is off,
+- its target is more than 1° below the VTherm's,
+- the valve is asked to open 50 % or more, but the thermostat beneath it reports that it is not heating.
+
+This needs a VTherm of the type *over climate*. The repair switches the VTherm off, waits 25 seconds and switches it back
+to the mode it had. The next try is at the earliest 30 minutes later, after the third try 2 hours. A thermostat that
+someone switched off stays off, and one that is off for an open window is switched on only after the window is closed.
+Nothing is switched in dry run or in zones that are turned off.
 
 ## Development
 

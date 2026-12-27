@@ -1,5 +1,5 @@
-// Settings: persons for away, manual hold, away preset and delays.
-import { LitElement, html } from "lit";
+// Settings: persons for away, manual hold, away preset, delays and repair.
+import { LitElement, css, html } from "lit";
 import { base, forms } from "./styles.js";
 import { translator } from "./i18n.js";
 import { DOMAIN, callWS, clone, define, fire, toast } from "./util.js";
@@ -49,6 +49,9 @@ class PresetScheduleSettingsEditor extends LitElement {
           ${number("away_delay_minutes", t.away_delay, { min: 0, max: 1440 })}
           ${number("start_delay_seconds", t.start_delay, { min: 0, max: 3600, step: 10 })}
         </div>
+        <label class="inline check"><input type="checkbox" .checked=${s.repair}
+          @change=${(ev) => this._set({ repair: ev.target.checked })}><span>${t.repair}</span></label>
+        <p class="muted">${t.repair_hint}</p>
         <button slot="footer" class="text" @click=${() => fire(this, "closed")}>${t.cancel}</button>
         <button slot="footer" class="primary" autofocus @click=${this._save}>${t.save}</button>
       </preset-schedule-dialog>`;
@@ -73,7 +76,7 @@ class PresetScheduleSettingsEditor extends LitElement {
     fire(this, "closed");
   }
 
-  static styles = [base, forms];
+  static styles = [base, forms, css`.check { color: var(--primary-text-color); font-size: 14px; gap: 10px; min-height: 40px; }`];
 }
 
 define("preset-schedule-settings-editor", PresetScheduleSettingsEditor);

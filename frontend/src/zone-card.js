@@ -63,7 +63,7 @@ class PresetScheduleZoneCard extends LitElement {
 
   _thermostat(status) {
     const { hass } = this;
-    const { t, fmt, preset } = translator(hass);
+    const { t, fmt, preset, fault } = translator(hass);
     const attrs = hass.states[status.entity_id]?.attributes || {};
     const notes = [];
     if (!status.available) notes.push(t.unavailable);
@@ -80,6 +80,7 @@ class PresetScheduleZoneCard extends LitElement {
         ${holds(status) ? html`
           <button class="icon small" title=${t.resume} aria-label=${t.resume}
             @click=${() => this._resume({ entity_id: status.entity_id })}><ha-icon icon="mdi:calendar-sync"></ha-icon></button>` : ""}
+        ${status.fault ? html`<span class="note fault"><ha-icon icon="mdi:alert"></ha-icon>${fault(status.fault)}</span>` : ""}
         ${notes.length ? html`<span class="note">${notes.join(" · ")}</span>` : ""}
       </div>`;
   }
@@ -124,6 +125,8 @@ class PresetScheduleZoneCard extends LitElement {
     .temp { font-size: 13px; font-variant-numeric: tabular-nums; }
     .temp small { color: var(--secondary-text-color); }
     .note { flex-basis: 100%; font-size: 12px; color: var(--secondary-text-color); }
+    .note.fault { display: flex; align-items: center; gap: 6px; color: var(--primary-text-color); --mdc-icon-size: 16px; }
+    .note.fault ha-icon { color: var(--warning-color, #ffa600); flex: none; }
     @media (max-width: 600px) { .card { padding: 12px; } .head { flex-wrap: wrap; } }
   `];
 }

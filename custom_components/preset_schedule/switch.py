@@ -1,4 +1,4 @@
-"""Switches: control on/off, boost window, and one per zone."""
+"""Switches: control on/off, boost window, repair, and one per zone."""
 
 from __future__ import annotations
 
@@ -20,7 +20,13 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     engine = entry.runtime_data
-    async_add_entities([ControlSwitch(engine, "control"), BoostSwitch(engine, "boost")])
+    async_add_entities(
+        [
+            ControlSwitch(engine, "control"),
+            BoostSwitch(engine, "boost"),
+            RepairSwitch(engine, "repair"),
+        ]
+    )
 
     @callback
     def add_zones(zones: list[Zone]) -> None:
@@ -59,6 +65,23 @@ class BoostSwitch(ScheduleEntity, SwitchEntity):
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         await self.engine.async_set_boost_enabled(False)
+
+
+class RepairSwitch(ScheduleEntity, SwitchEntity):
+    """Off: thermostats that do not heat are only reported."""
+
+    _attr_translation_key = "repair"
+    _attr_entity_category = EntityCategory.CONFIG
+
+    @property
+    def is_on(self) -> bool:
+        return self.engine.settings.repair
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        await self.engine.async_set_repair(True)
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        await self.engine.async_set_repair(False)
 
 
 class ZoneSwitch(ZoneEntity, SwitchEntity):

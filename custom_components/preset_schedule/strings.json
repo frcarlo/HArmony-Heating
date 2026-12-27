@@ -12,6 +12,11 @@
     }
   },
   "entity": {
+    "binary_sensor": {
+      "fault": {
+        "name": "Heating fault"
+      }
+    },
     "button": {
       "resume": {
         "name": "Back to schedule"
@@ -54,6 +59,9 @@
       },
       "schedule": {
         "name": "Schedule"
+      },
+      "repair": {
+        "name": "Repair heating faults"
       }
     }
   },
@@ -85,6 +93,12 @@
           "description": "Schedule helper whose blocks become the boost window."
         }
       }
+    }
+  },
+  "issues": {
+    "not_heating": {
+      "title": "{name} does not heat",
+      "description": "The thermostat `{entity_id}` asks for heat, but the device on the radiator does not follow. Switching it off and on did not help. Check the battery, the valve and the radio connection. This message disappears once it heats again."
     }
   }
 }

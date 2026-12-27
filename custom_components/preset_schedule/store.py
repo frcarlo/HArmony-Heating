@@ -15,6 +15,7 @@ from homeassistant.util import dt as dt_util
 import voluptuous as vol
 
 from .const import (
+    MAX_EVENTS,
     PRESENCE_AUTO,
     PRESENCE_MODES,
     RUNTIME_STORAGE_KEY,
@@ -44,6 +45,8 @@ class ScheduleStore:
         self.active = False
         self.presence_mode = PRESENCE_AUTO
         self.records: dict[str, ThermostatRecord] = {}
+        # What the watch did, newest first.
+        self.events: list[dict[str, Any]] = []
 
     async def async_load(self) -> None:
         data = await self._store.async_load() or {}
@@ -69,10 +72,17 @@ class ScheduleStore:
             self.presence_mode = runtime["presence_mode"]
         for entity_id, raw in (runtime.get("records") or {}).items():
             since = dt_util.parse_datetime(raw["manual_since"]) if raw.get("manual_since") else None
-            self.records[entity_id] = ThermostatRecord(raw.get("last_applied"), since)
+            self.records[entity_id] = ThermostatRecord(
+                raw.get("last_applied"), since, raw.get("hvac_mode")
+            )
+        self.events = list(runtime.get("events") or [])[:MAX_EVENTS]
 
     def record(self, entity_id: str) -> ThermostatRecord:
         return self.records.setdefault(entity_id, ThermostatRecord())
+
+    def add_event(self, event: dict[str, Any]) -> None:
+        self.events = [event, *self.events][:MAX_EVENTS]
+        self.async_schedule_runtime_save()
 
     def async_schedule_save(self) -> None:
         self._store.async_delay_save(self._data_to_save, SAVE_DELAY)
@@ -97,6 +107,7 @@ class ScheduleStore:
                 for entity_id, record in self.records.items()
                 if entity_id in thermostats
             },
+            "events": self.events,
         }
 
     async def async_flush(self) -> None:

@@ -48,6 +48,7 @@ from .models import (
     week_from_intervals,
 )
 from .store import ScheduleStore
+from .watch import HeatingWatch
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -77,6 +78,7 @@ class ScheduleEngine:
         self.ready = False
         # Dry run: what would have been set while control is off.
         self.would_set: dict[str, str] = {}
+        self.watch = HeatingWatch(self)
         self._last_desired: dict[str, str] = {}
         self._lock = asyncio.Lock()
         self._unsub_listeners: list[Callable[[], None]] = []
@@ -169,12 +171,15 @@ class ScheduleEngine:
             for unsub in timers.values():
                 unsub()
             timers.clear()
+        self.watch.async_stop()
 
     async def _on_ready(self, _: Any = None) -> None:
         self._unsub_start = None
         self.ready = True
         _LOGGER.debug("Scheduler ready, syncing all zones")
         await self.async_sync()
+        await self.watch.async_ready()
+        self.async_notify()
 
     def _listen(self) -> None:
         for unsub in self._unsub_listeners:
@@ -193,7 +198,7 @@ class ScheduleEngine:
             )
 
     @callback
-    def _notify(self) -> None:
+    def async_notify(self) -> None:
         async_dispatcher_send(self.hass, SIGNAL_UPDATED)
 
     # ------------------------------------------------------- zone entities
@@ -243,7 +248,8 @@ class ScheduleEngine:
             self._schedule_return(entity_id)
         if new is not None and new != old:
             self._track_manual(entity_id, new, now)
-        self._notify()
+        self.watch.async_changed(event, settling=entity_id in self._return_timers)
+        self.async_notify()
 
     @callback
     def _track_manual(self, entity_id: str, preset: str | None, now: datetime) -> None:
@@ -287,6 +293,9 @@ class ScheduleEngine:
         async def _back(_: Any) -> None:
             self._return_timers.pop(entity_id, None)
             await self.async_apply(entities=[entity_id])
+            if self.ready:
+                await self.watch.async_settled(entity_id)
+                self.async_notify()
 
         self._return_timers[entity_id] = async_call_later(
             self.hass, RETURN_DELAY_SECONDS, _back
@@ -352,7 +361,7 @@ class ScheduleEngine:
         self.store.presence_mode = mode
         self.store.async_schedule_runtime_save()
         self._update_presence()
-        self._notify()
+        self.async_notify()
 
     # ------------------------------------------------------------ the schedule
 
@@ -387,7 +396,7 @@ class ScheduleEngine:
         if changed:
             await self.async_apply(zone_ids=changed)
         else:
-            self._notify()
+            self.async_notify()
 
     async def async_sync(self, zone_ids: Iterable[str] | None = None) -> None:
         """Bring thermostats in line with the plan, keeping manual and kept presets."""
@@ -427,7 +436,7 @@ class ScheduleEngine:
                     if not self.ready and not force:
                         continue
                     await self._async_set(entity_id, decision.preset)
-        self._notify()
+        self.async_notify()
 
     @callback
     def _clear_manual(self, entity_id: str) -> None:
@@ -484,8 +493,14 @@ class ScheduleEngine:
         self.store.async_schedule_save()
         if active:
             await self.async_sync()
-        else:
-            self._notify()
+            await self.watch.async_sync()
+        self.async_notify()
+
+    async def async_set_repair(self, enabled: bool) -> None:
+        self.settings.repair = enabled
+        self.store.async_schedule_save()
+        await self.watch.async_sync()
+        self.async_notify()
 
     async def async_set_boost_enabled(self, enabled: bool) -> None:
         self.store.boost.enabled = enabled
@@ -499,10 +514,11 @@ class ScheduleEngine:
         self._schedule_tick()
         if enabled:
             await self.async_sync([zone_id])
+            await self.watch.async_sync()
         else:
             for entity_id in zone.thermostats:
                 self.would_set.pop(entity_id, None)
-            self._notify()
+            self.async_notify()
 
     def _zone(self, zone_id: str) -> Zone:
         if zone_id not in self.zones:
@@ -547,6 +563,7 @@ class ScheduleEngine:
         for entity_id in zone.thermostats:
             self._track_manual(entity_id, preset_of(self.hass.states.get(entity_id)), now)
         await self.async_sync([zone.id])
+        await self.watch.async_sync()
         return zone
 
     async def async_delete_zone(self, zone_id: str) -> None:
@@ -560,7 +577,8 @@ class ScheduleEngine:
         self._zone_removed(zone_id)
         self._listen()
         self._schedule_tick()
-        self._notify()
+        await self.watch.async_sync()
+        self.async_notify()
 
     async def async_save_boost(self, boost: Boost) -> None:
         self.store.boost = boost
@@ -577,6 +595,7 @@ class ScheduleEngine:
                 self._schedule_manual(entity_id)
         if old.persons != settings.persons or old.away_delay_minutes != settings.away_delay_minutes:
             self._update_presence()
+        await self.watch.async_sync()
         await self.async_apply_changed()
 
     async def async_import(
@@ -628,6 +647,7 @@ class ScheduleEngine:
         if added:
             self._zones_added(added)
         await self.async_sync(imported)
+        await self.watch.async_sync()
         return {"zones": imported, "boost": bool(boost_schedule)}
 
     def _helper_name(self, entity_id: str) -> str:
@@ -656,6 +676,7 @@ class ScheduleEngine:
             "until": decision.until.isoformat() if decision.until else None,
             "would_set": self.would_set.get(entity_id),
             "last_applied": record.last_applied,
+            "fault": self.watch.status(entity_id),
         }
 
     def zone_status(self, zone: Zone) -> dict[str, Any]:
@@ -682,4 +703,5 @@ class ScheduleEngine:
                 for zone in self.zones.values()
                 for entity_id in zone.thermostats
             },
+            "events": self.store.events,
         }

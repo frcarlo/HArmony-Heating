@@ -1,5 +1,6 @@
 {
   "entity": {
+    "binary_sensor": { "fault": { "default": "mdi:radiator", "state": { "on": "mdi:radiator-off" } } },
     "button": { "resume": { "default": "mdi:calendar-sync" } },
     "select": { "presence_mode": { "default": "mdi:home-account" } },
     "sensor": {
@@ -12,6 +13,7 @@
     "switch": {
       "control": { "default": "mdi:radiator" },
       "boost": { "default": "mdi:rocket-launch" },
+      "repair": { "default": "mdi:wrench-clock" },
       "schedule": { "default": "mdi:calendar-clock" }
     }
   },

@@ -95,6 +95,8 @@ class Settings:
     away_delay_minutes: int = DEFAULT_AWAY_DELAY_MINUTES
     start_delay_seconds: int = DEFAULT_START_DELAY_SECONDS
     persons: list[str] = field(default_factory=list)
+    # Switch thermostats on again that a restart switched off, and off and on when they do not heat.
+    repair: bool = True
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -103,6 +105,7 @@ class Settings:
             "away_delay_minutes": self.away_delay_minutes,
             "start_delay_seconds": self.start_delay_seconds,
             "persons": list(self.persons),
+            "repair": self.repair,
         }
 
 
@@ -248,6 +251,8 @@ def settings_from_dict(raw: Any, base: Settings | None = None) -> Settings:
         ):
             raise vol.Invalid("persons must be person entities")
         settings.persons = list(dict.fromkeys(persons))
+    if "repair" in raw:
+        settings.repair = bool(raw["repair"])
     return settings
 
 

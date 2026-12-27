@@ -7,6 +7,7 @@ import { translator } from "./i18n.js";
 import { DAYS, DOMAIN, PRESETS, callWS, define, intervalsToBlocks, nowIn } from "./util.js";
 import "./week.js";
 import "./zone-card.js";
+import "./fault-log.js";
 import "./day-editor.js";
 import "./zone-editor.js";
 import "./settings-editor.js";
@@ -167,7 +168,15 @@ class PresetSchedulePanel extends LitElement {
         <preset-schedule-week .hass=${hass} .now=${this._now} ?editable=${admin}
           .week=${Object.fromEntries(DAYS.map((d) => [d, intervalsToBlocks(data.boost.week[d] || [])]))}
           @edit-day=${(ev) => this._open({ kind: "day", ...ev.detail })}></preset-schedule-week>
-      </section>`;
+      </section>
+      ${data.events?.length ? html`
+        <section class="card">
+          <div class="head">
+            <ha-icon class="icon-zone" icon="mdi:radiator-off"></ha-icon>
+            <div class="title-block"><h2>${t.log}</h2><div class="sub">${t.log_hint}</div></div>
+          </div>
+          <preset-schedule-fault-log .hass=${hass} .events=${data.events}></preset-schedule-fault-log>
+        </section>` : ""}`;
   }
 
   _dialogTemplate() {

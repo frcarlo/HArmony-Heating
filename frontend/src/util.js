@@ -79,6 +79,17 @@ export const formatTime = (hass, iso) => {
   return `${date.toLocaleDateString(lang, { timeZone: tz, weekday: "short" })} ${time}`;
 };
 
+// For a log: "22:22" today, "27.12. 22:22" before.
+export const formatDateTime = (hass, iso) => {
+  const date = new Date(iso);
+  const tz = hass?.config?.time_zone;
+  const lang = hass?.language || "en";
+  const time = date.toLocaleTimeString(lang, { timeZone: tz, hour: "2-digit", minute: "2-digit" });
+  const day = (d) => d.toLocaleDateString("en-CA", { timeZone: tz });
+  if (day(date) === day(new Date())) return time;
+  return `${date.toLocaleDateString(lang, { timeZone: tz, day: "2-digit", month: "2-digit" })} ${time}`;
+};
+
 // Area name first: VTherm entities are often all called "Heating".
 export const thermostatName = (hass, entityId) => {
   const entry = hass.entities?.[entityId];

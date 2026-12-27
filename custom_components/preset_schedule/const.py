@@ -47,5 +47,25 @@ RETURN_DELAY_SECONDS = 60
 # Let changes that happen at the same moment settle before acting.
 SETTLE_SECONDS = 2
 
+# The watch: a thermostat that should heat but does not, for this long, is switched off and on.
+FAULT_MINUTES = 5
+REPAIR_OFF_SECONDS = 25
+REPAIR_SETTLE_SECONDS = 30
+# When that did not help: the first tries this far apart, later ones further.
+RETRY_MINUTES = 30
+RETRY_SHORT_COUNT = 3
+RETRY_LONG_MINUTES = 120
+FORGET_HOURS = 6
+# Room this far below the target, device this far below the thermostat, valve at least this far open.
+FAULT_BELOW_TARGET = 0.5
+FAULT_SETPOINT = 1.0
+FAULT_VALVE = 50
+
+EVENT_RESTORED = "restored"
+EVENT_REPAIRED = "repaired"
+EVENT_CLEARED = "cleared"
+EVENT_FAILED = "failed"
+MAX_EVENTS = 50
+
 ATTR_ZONE_ID = "zone_id"
 ATTR_ENTITY_ID = "entity_id"

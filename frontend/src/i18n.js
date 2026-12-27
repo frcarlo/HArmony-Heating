@@ -62,6 +62,24 @@ export const TEXT = {
     editor_hint: "Drag the borders, double-click splits a block. Arrow keys move a selected border by 15 minutes.",
     day_hint: "Click a day to edit it",
     saved: "Saved",
+    repair: "Repair heating faults",
+    repair_hint: "Switches thermostats on again that a restart switched off, and off and on when the device does not heat for 5 minutes. When off, faults are only reported.",
+    fault: {
+      lost: "switched off by a restart",
+      device_off: "device is off",
+      setpoint: "device is set to {got}° instead of {want}°",
+      not_heating: "device does not heat, valve should be {want} % open",
+    },
+    log: "Heating faults",
+    log_hint: "What was found and repaired.",
+    log_more: "Show all",
+    log_less: "Show less",
+    event: {
+      restored: "was off after a restart, switched on again",
+      repaired: "{fault} – repaired",
+      cleared: "{fault} – heats again by itself",
+      failed: "{fault} – switching off and on did not help",
+    },
   },
   de: {
     title: "Heizplan",
@@ -124,6 +142,24 @@ export const TEXT = {
     editor_hint: "Grenzen ziehen, Doppelklick teilt einen Block. Pfeiltasten verschieben eine gewählte Grenze um 15 Minuten.",
     day_hint: "Tag anklicken zum Bearbeiten",
     saved: "Gespeichert",
+    repair: "Heizstörungen beheben",
+    repair_hint: "Schaltet Thermostate wieder ein, die ein Neustart ausgeschaltet hat, und schaltet sie aus und wieder ein, wenn das Gerät 5 Minuten lang nicht heizt. Ohne Haken werden Störungen nur gemeldet.",
+    fault: {
+      lost: "nach einem Neustart aus",
+      device_off: "Gerät ist aus",
+      setpoint: "Gerät steht auf {got}° statt {want}°",
+      not_heating: "Gerät heizt nicht, Ventil soll {want} % offen sein",
+    },
+    log: "Heizstörungen",
+    log_hint: "Was erkannt und behoben wurde.",
+    log_more: "Alle anzeigen",
+    log_less: "Weniger anzeigen",
+    event: {
+      restored: "war nach einem Neustart aus, wieder eingeschaltet",
+      repaired: "{fault} – behoben",
+      cleared: "{fault} – heizt von selbst wieder",
+      failed: "{fault} – Aus- und Einschalten hat nicht geholfen",
+    },
   },
 };
 
@@ -131,9 +167,14 @@ export const TEXT = {
 export const translator = (hass) => {
   const lang = (hass?.locale?.language || hass?.language || "en").split("-")[0];
   const t = TEXT[lang] || TEXT.en;
+  const fill = (text, values = {}) => String(text).replace(/\{(\w+)\}/g, (_, k) => values[k] ?? "");
+  const number = (value) => (value == null ? "" : Number(value).toLocaleString(lang, { maximumFractionDigits: 1 }));
+  const fault = (f) => fill(t.fault[f.reason] ?? f.reason, { want: number(f.want), got: number(f.got) });
   return {
     t,
-    fmt: (key, values = {}) => String(t[key] ?? key).replace(/\{(\w+)\}/g, (_, k) => values[k] ?? ""),
+    fmt: (key, values = {}) => fill(t[key] ?? key, values),
+    fault,
+    event: (e) => fill(t.event[e.kind] ?? e.kind, { fault: e.reason ? fault(e) : "" }),
     preset: (preset) => t.preset[preset] || preset || "–",
   };
 };

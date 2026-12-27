@@ -1,14 +1,21 @@
 """Pure decisions: which preset a zone wants and what to do with a thermostat.
 
-Nothing here talks to Home Assistant, so it is easy to test.
+Nothing here calls Home Assistant, so it is easy to test.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from typing import Any
+
+from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
+from homeassistant.core import State
 
 from .const import (
+    FAULT_BELOW_TARGET,
+    FAULT_SETPOINT,
+    FAULT_VALVE,
     FOLLOWING_PRESETS,
     PLAN_PRESETS,
     PRESET_BOOST,
@@ -52,11 +59,14 @@ class ThermostatRecord:
 
     last_applied: str | None = None
     manual_since: datetime | None = None
+    # The mode it should be in, so a restart that loses it can be put right.
+    hvac_mode: str | None = None
 
     def as_dict(self) -> dict[str, str | None]:
         return {
             "last_applied": self.last_applied,
             "manual_since": self.manual_since.isoformat() if self.manual_since else None,
+            "hvac_mode": self.hvac_mode,
         }
 
 
@@ -113,3 +123,92 @@ def decide(
     if current == desired:
         return Decision()
     return Decision(preset=desired)
+
+
+# ------------------------------------------------------------------ the watch
+
+HVAC_OFF = "off"
+HVAC_HEAT = "heat"
+# Reasons Versatile Thermostat gives for being off that are someone's choice; all others are its own.
+CHOSEN_OFF_REASONS = (None, "hvac_off_manual")
+
+FAULT_DEVICE_OFF = "device_off"  # the thermostat beneath is switched off
+FAULT_DEVICE_SETPOINT = "setpoint"  # it is set lower
+FAULT_NOT_HEATING = "not_heating"  # it says it does not heat although the valve should be open
+
+
+@dataclass(slots=True, frozen=True)
+class Fault:
+    """Why a thermostat does not heat although it should; ``want`` and ``got`` in degrees or percent."""
+
+    reason: str
+    want: float | None = None
+    got: float | None = None
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"reason": self.reason, "want": self.want, "got": self.got}
+
+
+def usable(state: State | None) -> bool:
+    """Whether a thermostat's state says anything."""
+    return (
+        state is not None
+        and state.state not in (STATE_UNAVAILABLE, STATE_UNKNOWN)
+        and state.attributes.get("is_ready") is not False
+    )
+
+
+def _part(state: State, attribute: str) -> dict[str, Any]:
+    value = state.attributes.get(attribute)
+    return dict(value) if isinstance(value, dict) else {}
+
+
+def _number(value: Any) -> float | None:
+    return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
+
+
+def beneath(state: State) -> list[str]:
+    """The thermostats a Versatile Thermostat drives."""
+    ids = _part(state, "vtherm_over_climate").get("underlying_entities")
+    if not isinstance(ids, (list, tuple)):
+        return []
+    return [e for e in ids if isinstance(e, str) and e.startswith("climate.")]
+
+
+def window_open(state: State) -> bool:
+    manager = _part(state, "window_manager")
+    return "on" in (manager.get("window_state"), manager.get("window_auto_state"))
+
+
+def held_off(state: State) -> bool:
+    """Whether a Versatile Thermostat keeps itself off, for example for an open window."""
+    reason = _part(state, "specific_states").get("hvac_off_reason")
+    return window_open(state) or reason not in CHOSEN_OFF_REASONS
+
+
+def find_fault(state: State, devices: list[State | None]) -> Fault | None:
+    """Whether a thermostat wants heat that one of the thermostats beneath it does not give."""
+    target = _number(state.attributes.get("temperature"))
+    current = _number(state.attributes.get("current_temperature"))
+    if state.state != HVAC_HEAT or target is None or current is None:
+        return None
+    if target - current < FAULT_BELOW_TARGET or window_open(state):
+        return None
+    if _part(state, "safety_manager").get("safety_state") == "on":
+        return None
+    valve = _number(state.attributes.get("valve_open_percent"))
+    for device in devices:
+        if device is None or not usable(device):
+            continue
+        if device.state == HVAC_OFF:
+            return Fault(FAULT_DEVICE_OFF)
+        setpoint = _number(device.attributes.get("temperature"))
+        if setpoint is not None and setpoint < target - FAULT_SETPOINT:
+            return Fault(FAULT_DEVICE_SETPOINT, target, setpoint)
+        if (
+            valve is not None
+            and valve >= FAULT_VALVE
+            and device.attributes.get("hvac_action") in ("idle", "off")
+        ):
+            return Fault(FAULT_NOT_HEATING, valve)
+    return None

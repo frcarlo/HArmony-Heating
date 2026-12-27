@@ -12,6 +12,11 @@
     }
   },
   "entity": {
+    "binary_sensor": {
+      "fault": {
+        "name": "Heizstörung"
+      }
+    },
     "button": {
       "resume": {
         "name": "Zum Plan zurück"
@@ -54,6 +59,9 @@
       },
       "schedule": {
         "name": "Zeitplan"
+      },
+      "repair": {
+        "name": "Heizstörungen beheben"
       }
     }
   },
@@ -85,6 +93,12 @@
           "description": "Zeitplan-Helfer, dessen Blöcke das Boost-Fenster werden."
         }
       }
+    }
+  },
+  "issues": {
+    "not_heating": {
+      "title": "{name} heizt nicht",
+      "description": "Der Thermostat `{entity_id}` fordert Wärme an, aber das Gerät am Heizkörper macht nicht mit. Aus- und Einschalten hat nicht geholfen. Prüfe Batterie, Ventil und Funkverbindung. Die Meldung verschwindet, sobald wieder geheizt wird."
     }
   }
 }
