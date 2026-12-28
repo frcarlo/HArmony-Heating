@@ -44,9 +44,8 @@ class ZoneEntity(ScheduleEntity):
             identifiers={(DOMAIN, f"{entry_id}_{zone.id}")},
             name=zone.name,
             entry_type=DeviceEntryType.SERVICE,
+            via_device_id=engine.hub_device_id,
         )
-        if engine.hub_device_id:
-            self._attr_device_info["via_device_id"] = engine.hub_device_id
 
     @property
     def zone(self) -> Zone | None:

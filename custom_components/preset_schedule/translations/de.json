@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "HArmony Heating",
-        "description": "Wochenpläne, die je Zone die Presets der Thermostate schalten. Zonen und Pläne richtest du im Panel „Heizplan“ ein."
+        "description": "Wochenpläne, die je Zone die Presets der Thermostate schalten. Zonen und Pläne richtest du im Panel „HArmony Heating“ ein."
       }
     },
     "abort": {

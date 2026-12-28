@@ -16,6 +16,7 @@ from .const import (
     PANEL_ICON,
     PANEL_URL_PATH,
     STATIC_URL,
+    TITLE,
 )
 
 FRONTEND_DIR = Path(__file__).parent / "frontend"
@@ -41,12 +42,11 @@ async def async_register_panel(hass: HomeAssistant) -> None:
     await async_register_static_path(hass)
     # A content hash in the URL makes browsers load a new script after updates.
     version = await hass.async_add_executor_job(_file_hash, FRONTEND_DIR / PANEL_FILENAME)
-    sidebar_title = "Heizplan" if hass.config.language == "de" else "Heating schedule"
     await panel_custom.async_register_panel(
         hass,
         frontend_url_path=PANEL_URL_PATH,
         webcomponent_name=PANEL_COMPONENT,
-        sidebar_title=sidebar_title,
+        sidebar_title=TITLE,
         sidebar_icon=PANEL_ICON,
         module_url=f"{STATIC_URL}/{PANEL_FILENAME}?v={version}",
         embed_iframe=False,

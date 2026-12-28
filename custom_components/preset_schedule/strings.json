@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "HArmony Heating",
-        "description": "Weekly plans that switch thermostat presets per zone. Zones and plans are set up in the Heating schedule panel."
+        "description": "Weekly plans that switch thermostat presets per zone. Zones and plans are set up in the HArmony Heating panel."
       }
     },
     "abort": {

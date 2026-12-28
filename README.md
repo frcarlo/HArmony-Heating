@@ -41,7 +41,7 @@ HACS: add this repository as a custom repository (type *Integration*), install *
 Assistant, then add the integration under *Settings → Devices & services*. Manually: copy
 `custom_components/preset_schedule` into your `config/custom_components` and restart.
 
-Then open **Heating schedule** in the sidebar, add zones (or import schedule helpers), pick the thermostats of each
+Then open **HArmony Heating** in the sidebar, add zones (or import schedule helpers), pick the thermostats of each
 zone, check the plans in dry run, and turn on **Control thermostats**.
 
 ## Entities

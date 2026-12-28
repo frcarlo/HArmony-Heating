@@ -2,7 +2,7 @@
 
 export const TEXT = {
   en: {
-    title: "Heating schedule",
+    title: "HArmony Heating",
     presence: "Presence",
     auto: "Automatic",
     home: "Home",
@@ -82,7 +82,7 @@ export const TEXT = {
     },
   },
   de: {
-    title: "Heizplan",
+    title: "HArmony Heating",
     presence: "Anwesenheit",
     auto: "Automatisch",
     home: "Zuhause",
