@@ -44,9 +44,9 @@ class ZoneEntity(ScheduleEntity):
             identifiers={(DOMAIN, f"{entry_id}_{zone.id}")},
             name=zone.name,
             entry_type=DeviceEntryType.SERVICE,
+            # Passed here, as Home Assistant stops accepting it afterwards in 2027.12.
+            **({"via_device_id": engine.hub_device_id} if engine.hub_device_id else {}),
         )
-        if engine.hub_device_id:
-            self._attr_device_info["via_device_id"] = engine.hub_device_id
 
     @property
     def zone(self) -> Zone | None:
