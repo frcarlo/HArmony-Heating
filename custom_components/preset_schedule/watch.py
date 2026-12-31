@@ -41,7 +41,7 @@ from .const import (
     RETRY_MINUTES,
     RETRY_SHORT_COUNT,
 )
-from .logic import HVAC_OFF, Fault, beneath, find_fault, held_off, usable
+from .logic import HVAC_OFF, Fault, beneath, find_fault, held_off, rests, usable
 
 if TYPE_CHECKING:
     from .engine import ScheduleEngine
@@ -82,7 +82,7 @@ class HeatingWatch:
         self.engine = engine
         self.hass = engine.hass
         self.faults: dict[str, ActiveFault] = {}
-        # Switched off by a restart, waiting to be switched on (window open, or the call failed).
+        # Switched off by a restart, waiting to be switched on (window open, not allowed, or the call failed).
         self.lost: set[str] = set()
         self._tries: dict[str, Tries] = {}
         # Being switched off and on: its states say nothing.
@@ -111,6 +111,9 @@ class HeatingWatch:
             self._unsub_beneath()
             self._unsub_beneath = None
         self._beneath = set()
+        # The next start knows nothing of these faults and could not take the issues back.
+        for entity_id in self.faults:
+            ir.async_delete_issue(self.hass, DOMAIN, self._issue_id(entity_id))
 
     async def async_sync(self) -> None:
         """Zones or settings changed."""
@@ -126,6 +129,8 @@ class HeatingWatch:
             active = self.faults.get(entity_id)
             if active and active.confirmed and entity_id not in self._timers:
                 self._schedule(entity_id, 1, self._due)
+            elif entity_id in self.lost and entity_id not in self._timers:
+                self._schedule(entity_id, 1, self.async_settled)
         self._listen_beneath()
 
     def _thermostats(self) -> list[str]:
@@ -242,14 +247,17 @@ class HeatingWatch:
             return
         assert state is not None
         mode = self.engine.store.record(entity_id).hvac_mode
-        if state.state != HVAC_OFF or mode in (None, HVAC_OFF) or not self._allowed(entity_id):
+        if self.engine.zone_of(entity_id) is None:
+            self.lost.discard(entity_id)
+            return
+        if state.state != HVAC_OFF or mode in (None, HVAC_OFF):
             self.lost.discard(entity_id)
             self._remember_state(entity_id, state)
             self._evaluate(entity_id)
             return
         self.lost.add(entity_id)
-        if held_off(state):
-            return  # Goes on once the window is closed.
+        if held_off(state) or not self._allowed(entity_id):
+            return  # Goes on once the window is closed, or switching is allowed again.
         if not await self._async_set_mode(entity_id, mode):
             self._schedule(entity_id, FAULT_MINUTES * 60, self.async_settled)
             return
@@ -300,7 +308,9 @@ class HeatingWatch:
     def _drop(self, entity_id: str) -> None:
         if self.faults.pop(entity_id, None) is None:
             return
-        self._cancel(entity_id)
+        # A thermostat caught between off and on still has to be switched on.
+        if entity_id not in self._repairing:
+            self._cancel(entity_id)
         ir.async_delete_issue(self.hass, DOMAIN, self._issue_id(entity_id))
 
     async def _due(self, entity_id: str) -> None:
@@ -368,6 +378,8 @@ class HeatingWatch:
 
     async def _async_repaired(self, entity_id: str) -> None:
         self._repairing.discard(entity_id)
+        if self.engine.zone_of(entity_id) is None:
+            return
         state = self.hass.states.get(entity_id)
         if usable(state) and state is not None and state.state == HVAC_OFF:
             # Off again, for example by a window opened meanwhile.
@@ -424,6 +436,9 @@ class HeatingWatch:
     def status(self, entity_id: str) -> dict[str, Any] | None:
         """The fault to show, once it lasted long enough."""
         if entity_id in self.lost:
+            state = self.hass.states.get(entity_id)
+            if state is not None and rests(state):
+                return None
             return {"reason": "lost", "want": None, "got": None, "since": None, "attempts": 0}
         active = self.faults.get(entity_id)
         return active.as_dict() if active and active.confirmed else None

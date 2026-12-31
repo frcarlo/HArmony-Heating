@@ -98,7 +98,8 @@ no window open and VTherm's safety mode off. Then one of these is a fault:
 This needs a VTherm of the type *over climate*. The repair switches the VTherm off, waits 25 seconds and switches it back
 to the mode it had. The next try is at the earliest 30 minutes later, after the third try 2 hours. A thermostat that
 someone switched off stays off, and one that is off for an open window is switched on only after the window is closed.
-Nothing is switched in dry run or in zones that are turned off.
+Nothing is switched in dry run or in zones that are turned off. A thermostat that a restart switched off is then only
+reported, and switched on once switching is allowed again.
 
 ## Development
 

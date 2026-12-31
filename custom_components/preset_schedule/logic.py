@@ -131,6 +131,7 @@ HVAC_OFF = "off"
 HVAC_HEAT = "heat"
 # Reasons Versatile Thermostat gives for being off that are someone's choice; all others are its own.
 CHOSEN_OFF_REASONS = (None, "hvac_off_manual")
+WINDOW_OFF_REASON = "hvac_off_window_detection"
 
 FAULT_DEVICE_OFF = "device_off"  # the thermostat beneath is switched off
 FAULT_DEVICE_SETPOINT = "setpoint"  # it is set lower
@@ -184,6 +185,12 @@ def held_off(state: State) -> bool:
     """Whether a Versatile Thermostat keeps itself off, for example for an open window."""
     reason = _part(state, "specific_states").get("hvac_off_reason")
     return window_open(state) or reason not in CHOSEN_OFF_REASONS
+
+
+def rests(state: State) -> bool:
+    """Whether a Versatile Thermostat is off on purpose, for example by auto start/stop: no fault."""
+    reason = _part(state, "specific_states").get("hvac_off_reason")
+    return held_off(state) and not window_open(state) and reason != WINDOW_OFF_REASON
 
 
 def find_fault(state: State, devices: list[State | None]) -> Fault | None:

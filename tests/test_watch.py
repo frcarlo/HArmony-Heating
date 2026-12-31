@@ -224,9 +224,29 @@ async def test_restart_nothing_switched_when_not_allowed(
     remembered(hass_storage, "heat")
     house.mode = "off"
     house.write()
-    await start(hass, hass_storage, freezer, **kwargs)
+    entry = await start(hass, hass_storage, freezer, **kwargs)
     await advance(hass, freezer, seconds=400)
     assert house.modes == []
+    # Reported and not forgotten: it is switched on once that is allowed.
+    assert hass.states.get("binary_sensor.bedroom_heating_fault").state == "on"
+    assert entry.runtime_data.store.record(VT).hvac_mode == "heat"
+    await entry.runtime_data.async_set_active(True)
+    await entry.runtime_data.async_set_repair(True)
+    await advance(hass, freezer, seconds=2)
+    assert house.modes == ["heat"]
+    assert hass.states.get("binary_sensor.bedroom_heating_fault").state == "off"
+
+
+async def test_restart_off_by_auto_stop_is_no_fault(
+    hass: HomeAssistant, hass_storage, house: FakeHouse, freezer: FrozenDateTimeFactory
+) -> None:
+    remembered(hass_storage, "heat")
+    house.mode, house.reason = "off", "hvac_off_auto_start_stop"
+    house.write()
+    await start(hass, hass_storage, freezer)
+    await advance(hass, freezer, seconds=400)
+    assert house.modes == []
+    assert hass.states.get("binary_sensor.bedroom_heating_fault").state == "off"
 
 
 async def test_lost_after_being_unavailable(
@@ -411,6 +431,72 @@ async def test_reload_during_repair_switches_on(
     await hass.async_block_till_done()
     await advance(hass, freezer, seconds=3)
     assert house.modes == ["off", "heat"]
+
+
+async def start_repair(hass, hass_storage, house, freezer):
+    """Up to the point where the repair has switched the thermostat off."""
+    entry = await setup(hass, hass_storage, zones=[ZONE])
+    await advance(hass, freezer, seconds=3)
+    house.device("off")
+    await hass.async_block_till_done()
+    await advance(hass, freezer, minutes=5, seconds=1)
+    assert house.modes == ["off"]
+    return entry
+
+
+@pytest.mark.parametrize("away", [5, 120])
+async def test_unavailable_during_repair_is_switched_on(
+    hass: HomeAssistant, hass_storage, house: FakeHouse, freezer: FrozenDateTimeFactory, away: int
+) -> None:
+    await start_repair(hass, hass_storage, house, freezer)
+
+    async def ignored(call: ServiceCall) -> None:
+        """Home Assistant skips unavailable entities without an error."""
+
+    hass.states.async_set(VT, STATE_UNAVAILABLE)
+    hass.services.async_register("climate", "set_hvac_mode", ignored)
+    await hass.async_block_till_done()
+    for _ in range(away // 5):
+        await advance(hass, freezer, seconds=5)
+    hass.services.async_register("climate", "set_hvac_mode", house._mode)
+    house.write()
+    await hass.async_block_till_done()
+    for _ in range(30):
+        await advance(hass, freezer, seconds=5)
+    assert house.modes == ["off", "heat"]
+    # And it is watched again.
+    house.device("off")
+    await hass.async_block_till_done()
+    for _ in range(40):
+        await advance(hass, freezer, minutes=1)
+    assert house.modes == ["off", "heat", "off", "heat"]
+
+
+async def test_zone_deleted_during_repair_is_switched_on(
+    hass: HomeAssistant, hass_storage, house: FakeHouse, freezer: FrozenDateTimeFactory
+) -> None:
+    entry = await start_repair(hass, hass_storage, house, freezer)
+    engine = entry.runtime_data
+    await engine.async_delete_zone(next(iter(engine.zones)))
+    for _ in range(10):
+        await advance(hass, freezer, minutes=1)
+    assert house.modes == ["off", "heat"]
+    assert not engine.watch.faults and not engine.watch.lost
+
+
+async def test_reload_takes_the_issue_back(
+    hass: HomeAssistant, hass_storage, house: FakeHouse, freezer: FrozenDateTimeFactory
+) -> None:
+    entry = await setup(hass, hass_storage, zones=[ZONE])
+    await advance(hass, freezer, seconds=3)
+    house.stuck = True
+    house.device(action="idle")
+    await hass.async_block_till_done()
+    for _ in range(80):
+        await advance(hass, freezer, seconds=10)
+    assert issue(hass) is not None
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    assert issue(hass) is None
 
 
 async def test_state_reaches_the_panel(
