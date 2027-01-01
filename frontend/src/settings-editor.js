@@ -3,6 +3,7 @@ import { LitElement, css, html } from "lit";
 import { base, forms } from "./styles.js";
 import { translator } from "./i18n.js";
 import { DOMAIN, callWS, clone, define, fire, toast } from "./util.js";
+import { temperatureFields } from "./temperatures.js";
 import "./dialog.js";
 
 class PresetScheduleSettingsEditor extends LitElement {
@@ -49,6 +50,12 @@ class PresetScheduleSettingsEditor extends LitElement {
           ${number("away_delay_minutes", t.away_delay, { min: 0, max: 1440 })}
           ${number("start_delay_seconds", t.start_delay, { min: 0, max: 3600, step: 10 })}
         </div>
+        <h3>${t.temperatures}</h3>
+        <p class="muted">${t.temperatures_hint}</p>
+        ${temperatureFields({
+          values: s.temperatures, fallback: this.data.settings.temperatures, preset,
+          unit: hass.config.unit_system.temperature, onChange: (temperatures) => this._set({ temperatures }),
+        })}
         <label class="inline check"><input type="checkbox" .checked=${s.repair}
           @change=${(ev) => this._set({ repair: ev.target.checked })}><span>${t.repair}</span></label>
         <p class="muted">${t.repair_hint}</p>

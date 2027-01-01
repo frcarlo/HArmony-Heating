@@ -8,7 +8,11 @@ from datetime import datetime, timedelta
 import logging
 from typing import Any
 
-from homeassistant.components.climate import DOMAIN as CLIMATE_DOMAIN, SERVICE_SET_PRESET_MODE
+from homeassistant.components.climate import (
+    DOMAIN as CLIMATE_DOMAIN,
+    SERVICE_SET_PRESET_MODE,
+    SERVICE_SET_TEMPERATURE,
+)
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import (
     ATTR_ENTITY_ID,
@@ -34,11 +38,24 @@ from .const import (
     PRESENCE_AWAY,
     PRESENCE_HOME,
     PRESET_NONE,
+    PRESET_UNSET,
+    REJOIN_SECONDS,
+    REPORT_SECONDS,
+    REPORT_TRIES,
     RETURN_DELAY_SECONDS,
     SETTLE_SECONDS,
     SIGNAL_UPDATED,
 )
-from .logic import HOLD_UNAVAILABLE, Decision, decide, desired_preset, manual_until
+from .logic import (
+    HOLD_OFF,
+    HOLD_UNAVAILABLE,
+    Decision,
+    beneath,
+    decide,
+    desired_preset,
+    manual_until,
+    usable,
+)
 from .models import (
     Boost,
     Settings,
@@ -48,6 +65,7 @@ from .models import (
     week_from_intervals,
 )
 from .store import ScheduleStore
+from .virtual import ROUNDING, Pending, fit, is_virtual, same, target
 from .watch import HeatingWatch
 
 _LOGGER = logging.getLogger(__name__)
@@ -56,7 +74,7 @@ ATTR_PRESET_MODE = "preset_mode"
 
 
 def preset_of(state: State | None) -> str | None:
-    """The thermostat's preset, or None while it is unavailable or not ready."""
+    """The preset a thermostat reports, or None while it is unavailable or not ready."""
     if state is None or state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
         return None
     if state.attributes.get("is_ready") is False:
@@ -87,6 +105,9 @@ class ScheduleEngine:
         self._unsub_start: Callable[[], None] | None = None
         self._manual_timers: dict[str, Callable[[], None]] = {}
         self._return_timers: dict[str, Callable[[], None]] = {}
+        # Thermostats without presets: temperatures on their way, and ones just switched on.
+        self._pending: dict[str, Pending] = {}
+        self._rejoin_timers: dict[str, Callable[[], None]] = {}
         # Entity platforms add a new zone's entities through these.
         self._zone_adders: list[Callable[[list[Zone]], None]] = []
 
@@ -143,7 +164,7 @@ class ScheduleEngine:
         now = dt_util.now()
         for zone in self.zones.values():
             for entity_id in zone.thermostats:
-                self._track_manual(entity_id, preset_of(self.hass.states.get(entity_id)), now)
+                self._track_manual(entity_id, self.current(entity_id), now)
         if self.hass.is_running:
             self._unsub_start = async_call_later(self.hass, SETTLE_SECONDS, self._on_ready)
         else:
@@ -167,7 +188,9 @@ class ScheduleEngine:
             if unsub:
                 unsub()
         self._unsub_tick = self._unsub_away = self._unsub_start = None
-        for timers in (self._manual_timers, self._return_timers):
+        for entity_id in list(self._pending):
+            self._forget_pending(entity_id)
+        for timers in (self._manual_timers, self._return_timers, self._rejoin_timers):
             for unsub in timers.values():
                 unsub()
             timers.clear()
@@ -240,16 +263,156 @@ class ScheduleEngine:
         old = preset_of(event.data["old_state"])
         new = preset_of(event.data["new_state"])
         now = dt_util.now()
-        if new is None:
+        if is_virtual(event.data["new_state"]):
+            old, new = self._on_virtual(event)
+        if not usable(event.data["new_state"]):
+            new = None
             if unsub := self._return_timers.pop(entity_id, None):
                 unsub()
-        elif old is None:
+        elif not usable(event.data["old_state"]):
             # Back after being unavailable (or after VTherm got ready).
             self._schedule_return(entity_id)
         if new is not None and new != old:
             self._track_manual(entity_id, new, now)
         self.watch.async_changed(event, settling=entity_id in self._return_timers)
         self.async_notify()
+
+    # ------------------------------------------------ thermostats without presets
+
+    def current(self, entity_id: str) -> str | None:
+        """The preset a thermostat is on; for one without presets, what its temperature stands for."""
+        state = self.hass.states.get(entity_id)
+        return self._virtual_preset(entity_id, state) if is_virtual(state) else preset_of(state)
+
+    def _virtual_preset(self, entity_id: str, state: State | None) -> str | None:
+        if (temperature := target(state)) is None:
+            return None
+        record = self.store.record(entity_id)
+        if entity_id in self._rejoin_timers or record.temperature is None or record.last_applied is None:
+            return PRESET_UNSET
+        # A temperature on its way: what the thermostat reports until then is not a manual change.
+        if entity_id in self._pending or same(temperature, record.temperature):
+            return record.last_applied
+        return PRESET_NONE
+
+    @callback
+    def _on_virtual(self, event: Event[EventStateChangedData]) -> tuple[str | None, str | None]:
+        """A thermostat without presets changed: its preset before (None: look again) and now."""
+        entity_id = event.data["entity_id"]
+        old, new = event.data["old_state"], event.data["new_state"]
+        temperature = target(new)
+        if temperature is None:
+            # Switched off: nothing to follow, and a manual temperature is over.
+            self._forget_virtual(entity_id)
+            self._clear_manual(entity_id)
+            return None, None
+        if usable(old) and target(old) is None:
+            self._schedule_rejoin(entity_id)
+        pending = self._pending.get(entity_id)
+        if pending and same(temperature, self.store.record(entity_id).wanted):
+            pending.taken = True
+        elif (
+            pending
+            and event.context.user_id
+            and (pending.taken or not same(temperature, pending.before))
+        ):
+            # Someone chose another temperature right after the plan set one.
+            self._forget_pending(entity_id)
+        return None, self._virtual_preset(entity_id, new)
+
+    @callback
+    def _schedule_rejoin(self, entity_id: str) -> None:
+        """Switched on: it may restore an old temperature first, then it gets the plan's."""
+        if unsub := self._rejoin_timers.pop(entity_id, None):
+            unsub()
+
+        async def _rejoin(_: datetime) -> None:
+            self._rejoin_timers.pop(entity_id, None)
+            self.store.record(entity_id).temperature = None
+            await self.async_apply(entities=[entity_id])
+
+        self._rejoin_timers[entity_id] = async_call_later(self.hass, REJOIN_SECONDS, _rejoin)
+
+    @callback
+    def _forget_pending(self, entity_id: str) -> None:
+        if pending := self._pending.pop(entity_id, None):
+            pending.unsub()
+
+    @callback
+    def _forget_virtual(self, entity_id: str) -> None:
+        self._forget_pending(entity_id)
+        if unsub := self._rejoin_timers.pop(entity_id, None):
+            unsub()
+
+    def _temperature(self, zone: Zone, preset: str, state: State) -> float:
+        return fit(zone.temperatures.get(preset, self.settings.temperatures[preset]), state)
+
+    async def _async_set_virtual(self, entity_id: str, zone: Zone, preset: str) -> None:
+        state = self.hass.states.get(entity_id)
+        if state is None or (before := target(state)) is None:
+            return
+        record = self.store.record(entity_id)
+        previous = (record.last_applied, record.wanted, record.temperature, record.manual_since)
+        wanted = self._temperature(zone, preset, state)
+        self._forget_virtual(entity_id)
+        self._clear_manual(entity_id)
+        record.last_applied, record.wanted, record.temperature = preset, wanted, wanted
+        self.store.async_schedule_runtime_save()
+        if same(before, wanted):
+            return
+        if not await self._async_send(entity_id, wanted, before):
+            self._forget_pending(entity_id)
+            record.last_applied, record.wanted, record.temperature, record.manual_since = previous
+            until = manual_until(record, self.settings.manual_minutes)
+            if until is not None and until > dt_util.now():
+                self._schedule_manual(entity_id)
+
+    async def _async_send(self, entity_id: str, temperature: float, before: float, tries: int = 1) -> bool:
+        async def _reported(_: datetime) -> None:
+            await self._async_reported(entity_id)
+
+        self._pending[entity_id] = Pending(
+            before, async_call_later(self.hass, REPORT_SECONDS, _reported), tries
+        )
+        _LOGGER.debug("Setting %s to %s", entity_id, temperature)
+        try:
+            await self.hass.services.async_call(
+                CLIMATE_DOMAIN,
+                SERVICE_SET_TEMPERATURE,
+                {ATTR_ENTITY_ID: entity_id, "temperature": temperature},
+                blocking=True,
+            )
+        except (HomeAssistantError, ValueError) as err:
+            _LOGGER.warning("Could not set %s to %s: %s", entity_id, temperature, err)
+            return False
+        return True
+
+    async def _async_reported(self, entity_id: str) -> None:
+        """The thermostat had time to report the temperature: what did it make of it?"""
+        pending = self._pending.pop(entity_id)
+        state = self.hass.states.get(entity_id)
+        record = self.store.record(entity_id)
+        if not usable(state) or (now := target(state)) is None or record.wanted is None:
+            return
+        if same(now, record.wanted):
+            return
+        if same(now, pending.before):
+            zone = self.zone_of(entity_id)
+            if not self.active or zone is None or not zone.enabled:
+                record.temperature = None  # Starts afresh once it is controlled again.
+                return
+            if pending.tries < REPORT_TRIES:
+                await self._async_send(entity_id, record.wanted, pending.before, pending.tries + 1)
+                return
+            _LOGGER.warning("%s does not take %s and stays at %s", entity_id, record.wanted, now)
+            record.temperature = now
+        elif abs(now - record.wanted) <= ROUNDING:
+            record.temperature = now
+        self.store.async_schedule_runtime_save()
+        self._track_manual(entity_id, self.current(entity_id), dt_util.now())
+        self.async_notify()
+
+    # ------------------------------------------------------------------- manual
 
     @callback
     def _track_manual(self, entity_id: str, preset: str | None, now: datetime) -> None:
@@ -425,18 +588,32 @@ class ScheduleEngine:
                 for entity_id in zone.thermostats:
                     if entity_filter is not None and entity_id not in entity_filter:
                         continue
-                    record = self.store.record(entity_id)
-                    current = preset_of(self.hass.states.get(entity_id))
-                    decision = decide(
-                        current, desired, record, now, self.settings.manual_minutes, force=force
-                    )
+                    decision = self._decide(entity_id, zone, desired, now, force=force)
                     if decision.preset is None:
                         self.would_set.pop(entity_id, None)
                         continue
                     if not self.ready and not force:
                         continue
-                    await self._async_set(entity_id, decision.preset)
+                    await self._async_set(entity_id, zone, decision.preset)
         self.async_notify()
+
+    def _decide(
+        self, entity_id: str, zone: Zone, desired: str, now: datetime, *, force: bool = False
+    ) -> Decision:
+        state = self.hass.states.get(entity_id)
+        record = self.store.record(entity_id)
+        decision = decide(
+            self.current(entity_id), desired, record, now, self.settings.manual_minutes, force=force
+        )
+        if state is not None and is_virtual(state):
+            if target(state) is None:
+                return Decision(hold=HOLD_OFF)
+            # On the right preset, but what it stands for was edited.
+            if decision == Decision() and not same(
+                record.wanted, self._temperature(zone, desired, state)
+            ):
+                return Decision(preset=desired)
+        return decision
 
     @callback
     def _clear_manual(self, entity_id: str) -> None:
@@ -447,11 +624,14 @@ class ScheduleEngine:
         if unsub := self._manual_timers.pop(entity_id, None):
             unsub()
 
-    async def _async_set(self, entity_id: str, preset: str) -> None:
+    async def _async_set(self, entity_id: str, zone: Zone, preset: str) -> None:
         if not self.active:
             self.would_set[entity_id] = preset
             return
         self.would_set.pop(entity_id, None)
+        if is_virtual(self.hass.states.get(entity_id)):
+            await self._async_set_virtual(entity_id, zone, preset)
+            return
         record = self.store.record(entity_id)
         previous = record.last_applied
         record.last_applied = preset
@@ -526,7 +706,25 @@ class ScheduleEngine:
         return self.zones[zone_id]
 
     def _check_thermostats(self, zone: Zone) -> None:
+        old = self.zones.get(zone.id)
+        driven = {
+            device: state.entity_id
+            for state in self.hass.states.async_all(CLIMATE_DOMAIN)
+            for device in beneath(state)
+        }
         for entity_id in zone.thermostats:
+            if entity_id in driven and not (old and entity_id in old.thermostats):
+                raise HomeAssistantError(
+                    f"{entity_id} is controlled by {driven[entity_id]}, add that one instead"
+                )
+            for device, above in driven.items():
+                if above != entity_id or (old and entity_id in old.thermostats):
+                    continue
+                owner = zone if device in zone.thermostats else self.zone_of(device)
+                if owner is not None and (owner is zone or owner.id != zone.id):
+                    raise HomeAssistantError(
+                        f"{entity_id} controls {device}, remove that one from {owner.name} first"
+                    )
             other = self.zone_of(entity_id)
             if other is not None and other.id != zone.id:
                 raise HomeAssistantError(f"{entity_id} is already in zone {other.name}")
@@ -547,6 +745,7 @@ class ScheduleEngine:
             renamed = old.name != zone.name
             for entity_id in set(old.thermostats) - set(zone.thermostats):
                 self.would_set.pop(entity_id, None)
+                self._release(entity_id)
             self.zones[zone.id] = zone
         else:
             zone.id = self.new_zone_id(zone.name)
@@ -561,10 +760,16 @@ class ScheduleEngine:
             self._zone_renamed(zone)
         now = dt_util.now()
         for entity_id in zone.thermostats:
-            self._track_manual(entity_id, preset_of(self.hass.states.get(entity_id)), now)
+            self._track_manual(entity_id, self.current(entity_id), now)
         await self.async_sync([zone.id])
         await self.watch.async_sync()
         return zone
+
+    @callback
+    def _release(self, entity_id: str) -> None:
+        """Not in a zone any more; added again later, a thermostat without presets starts afresh."""
+        self._forget_virtual(entity_id)
+        self.store.record(entity_id).temperature = None
 
     async def async_delete_zone(self, zone_id: str) -> None:
         zone = self._zone(zone_id)
@@ -573,6 +778,7 @@ class ScheduleEngine:
         for entity_id in zone.thermostats:
             self.would_set.pop(entity_id, None)
             self._clear_manual(entity_id)
+            self._release(entity_id)
         self.store.async_schedule_save()
         self._zone_removed(zone_id)
         self._listen()
@@ -597,6 +803,8 @@ class ScheduleEngine:
             self._update_presence()
         await self.watch.async_sync()
         await self.async_apply_changed()
+        if old.temperatures != settings.temperatures:
+            await self.async_apply()
 
     async def async_import(
         self, zones: list[dict[str, Any]], boost_schedule: str | None = None
@@ -629,6 +837,7 @@ class ScheduleEngine:
                 thermostats=list(item.get("thermostats") or (existing.thermostats if existing else [])),
                 boost=bool(item.get("boost", existing.boost if existing else False)),
                 enabled=existing.enabled if existing else True,
+                temperatures=dict(existing.temperatures) if existing else {},
                 week=week,
             )
             if not zone.id:
@@ -662,15 +871,14 @@ class ScheduleEngine:
 
     def thermostat_status(self, entity_id: str, zone: Zone) -> dict[str, Any]:
         state = self.hass.states.get(entity_id)
-        current = preset_of(state)
+        current = self.current(entity_id)
         record = self.store.record(entity_id)
-        decision: Decision = decide(
-            current, self.desired(zone), record, dt_util.now(), self.settings.manual_minutes
-        )
+        decision = self._decide(entity_id, zone, self.desired(zone), dt_util.now())
         return {
             "entity_id": entity_id,
             "zone": zone.id,
-            "preset": current,
+            "preset": None if current == PRESET_UNSET else current,
+            "virtual": is_virtual(state),
             "available": decision.hold != HOLD_UNAVAILABLE,
             "hold": decision.hold,
             "until": decision.until.isoformat() if decision.until else None,

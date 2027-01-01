@@ -30,6 +30,8 @@ PRESET_FROST = "frost"
 PRESET_ECO = "eco"
 PRESET_COMFORT = "comfort"
 PRESET_BOOST = "boost"
+# Internal: a thermostat without presets that the scheduler has not set yet.
+PRESET_UNSET = "unset"
 # Presets a block can choose, lowest to highest.
 PLAN_PRESETS = (PRESET_FROST, PRESET_ECO, PRESET_COMFORT, PRESET_BOOST)
 # Presets the schedule may replace even when it did not set them itself.
@@ -44,6 +46,14 @@ DEFAULT_MANUAL_MINUTES = 120
 DEFAULT_AWAY_PRESET = PRESET_ECO
 DEFAULT_AWAY_DELAY_MINUTES = 10
 DEFAULT_START_DELAY_SECONDS = 120
+# What the presets stand for on thermostats that have none, in °C and °F.
+DEFAULT_TEMPERATURES_C = {PRESET_FROST: 7.0, PRESET_ECO: 18.0, PRESET_COMFORT: 21.0, PRESET_BOOST: 24.0}
+DEFAULT_TEMPERATURES_F = {PRESET_FROST: 45.0, PRESET_ECO: 64.0, PRESET_COMFORT: 70.0, PRESET_BOOST: 75.0}
+# Such a thermostat has this long to report a temperature, and is asked this often.
+REPORT_SECONDS = 60
+REPORT_TRIES = 3
+# Switched on, it may first restore its old temperature.
+REJOIN_SECONDS = 10
 # Wait this long after a thermostat comes back before syncing it.
 RETURN_DELAY_SECONDS = 60
 # Let changes that happen at the same moment settle before acting.

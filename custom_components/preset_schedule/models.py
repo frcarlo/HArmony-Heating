@@ -21,6 +21,7 @@ from .const import (
     DEFAULT_AWAY_PRESET,
     DEFAULT_MANUAL_MINUTES,
     DEFAULT_START_DELAY_SECONDS,
+    DEFAULT_TEMPERATURES_C,
     MINUTES_PER_DAY,
     PLAN_PRESETS,
     PRESET_COMFORT,
@@ -62,6 +63,8 @@ class Zone:
     icon: str = "mdi:home-thermometer"
     boost: bool = False
     enabled: bool = True
+    # For thermostats without presets, where it differs from the settings.
+    temperatures: dict[str, float] = field(default_factory=dict)
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -71,6 +74,7 @@ class Zone:
             "thermostats": list(self.thermostats),
             "boost": self.boost,
             "enabled": self.enabled,
+            "temperatures": dict(self.temperatures),
             "week": week_as_dict(self.week),
         }
 
@@ -97,6 +101,8 @@ class Settings:
     persons: list[str] = field(default_factory=list)
     # Switch thermostats on again that a restart switched off, and off and on when they do not heat.
     repair: bool = True
+    # What the presets stand for on thermostats that have none.
+    temperatures: dict[str, float] = field(default_factory=lambda: dict(DEFAULT_TEMPERATURES_C))
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -106,6 +112,7 @@ class Settings:
             "start_delay_seconds": self.start_delay_seconds,
             "persons": list(self.persons),
             "repair": self.repair,
+            "temperatures": dict(self.temperatures),
         }
 
 
@@ -127,6 +134,25 @@ def _minute(value: Any) -> int:
     if value % SLOT_MINUTES:
         raise vol.Invalid(f"time must be on the {SLOT_MINUTES} minute grid: {value}")
     return value
+
+
+def temperatures_from_dict(raw: Any) -> dict[str, float]:
+    """Temperatures per preset; empty ones are left out."""
+    if not isinstance(raw, dict):
+        raise vol.Invalid("temperatures must be an object")
+    found: dict[str, float] = {}
+    for preset, value in raw.items():
+        if preset not in PLAN_PRESETS:
+            raise vol.Invalid(f"unknown preset {preset!r}")
+        if value is None or value == "":
+            continue
+        if isinstance(value, bool):
+            raise vol.Invalid(f"invalid temperature {value!r}")
+        found[preset] = vol.All(vol.Coerce(float), vol.Range(0, 100))(value)
+    values = [found[preset] for preset in PLAN_PRESETS if preset in found]
+    if values != sorted(values):
+        raise vol.Invalid("temperatures must rise from frost to eco, comfort and boost")
+    return found
 
 
 def day_from_list(raw: Any) -> tuple[Block, ...]:
@@ -212,6 +238,7 @@ def zone_from_dict(raw: Any) -> Zone:
         thermostats=list(dict.fromkeys(thermostats)),
         boost=bool(raw.get("boost", False)),
         enabled=bool(raw.get("enabled", True)),
+        temperatures=temperatures_from_dict(raw.get("temperatures") or {}),
         week=week_from_dict(raw["week"]) if "week" in raw else default_week(),
     )
 
@@ -253,6 +280,10 @@ def settings_from_dict(raw: Any, base: Settings | None = None) -> Settings:
         settings.persons = list(dict.fromkeys(persons))
     if "repair" in raw:
         settings.repair = bool(raw["repair"])
+    if "temperatures" in raw:
+        settings.temperatures = temperatures_from_dict(
+            {**settings.temperatures, **temperatures_from_dict(raw["temperatures"])}
+        )
     return settings
 
 

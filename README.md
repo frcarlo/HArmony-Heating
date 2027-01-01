@@ -3,7 +3,8 @@
 Weekly heating plans for Home Assistant that switch thermostat **presets** per zone instead of setting
 temperatures. It was made for [Versatile Thermostat](https://github.com/jmcollin78/versatile_thermostat) (VTherm),
 where the temperatures live in the thermostat's presets (`frost`, `eco`, `comfort`, `boost`) and a plan only has to
-say which preset is on. VTherm is not required: see [Requirements](#requirements).
+say which preset is on. VTherm is not required, and thermostats without presets work too: see
+[Requirements](#requirements).
 
 It belongs to the HArmony family with [HArmony 3D](https://github.com/frcarlo/HArmony-3D) and
 [HArmony Strategy](https://github.com/frcarlo/ha-auto-dashboard), and works without them. Up to version 0.3.0 it was called
@@ -37,15 +38,16 @@ A sidebar panel shows each zone's week as a timeline, in steps of 15 minutes.
 
 ## Requirements
 
-Versatile Thermostat is recommended, but **not required**. The thermostats (`climate` entities) need presets:
+Home Assistant 2026.10 or newer. Versatile Thermostat is recommended, but **not required**:
 
-| What you want | What the thermostat needs |
-| --- | --- |
-| Weekly plan, boost window, away | The presets the plan uses, named exactly `frost`, `eco`, `comfort` and `boost`. A preset it does not have cannot be set. |
-| Manual changes are noticed and end after a set time | It switches to preset `none` when the temperature is changed by hand, as VTherm does. |
-| Heating faults and their repair | A Versatile Thermostat of the type *over climate*. |
+| | Versatile Thermostat (*over climate*) | Other thermostat with presets | Thermostat without presets |
+| --- | --- | --- | --- |
+| Weekly plan, boost window, away | yes | yes | yes, with [temperatures](#thermostats-without-presets) |
+| Manual changes end after a set time | yes | if it switches to preset `none` when turned by hand | yes |
+| Heating faults and their repair | yes | no | no |
 
-Thermostats without presets cannot be used directly. Put a Versatile Thermostat on top of them and add that one to the zone.
+The presets must be named exactly `frost`, `eco`, `comfort` and `boost`. A thermostat that lacks `eco` or `comfort`
+counts as one without presets. One that has both but lacks `frost` or `boost` works as long as its plan does not use them.
 
 ## Installation
 
@@ -97,6 +99,18 @@ The zone's wanted preset is worked out from three things, in this order:
 Thermostats are set when the wanted preset changes (block change, boost start or end, coming home, leaving), when the
 plan is edited, after a restart and when a thermostat comes back. A thermostat on eco or comfort, or on a preset the
 scheduler set itself, follows the plan. Preset `none` is a manual change. Frost or boost set by someone else is kept.
+
+## Thermostats without presets
+
+They get the temperature a preset stands for. By default frost is 7°, eco 18°, comfort 21° and boost 24°. Change them
+in the panel's settings, or for one zone in the zone's dialog. A zone can mix thermostats with and without presets.
+
+- Any other target temperature is a manual change. It ends after the set time, like on a VTherm.
+- The plan does not switch a thermostat on. While it is off or not heating it is left alone, and about 10 seconds after
+  it is switched on it gets the plan's temperature.
+- If a thermostat rounds a temperature (up to 0.5°) or takes up to a minute to report it, that is not a manual change. If
+  it does not take the temperature at all, it is sent again, three times in total.
+- A thermostat that a VTherm controls cannot be added. Add the VTherm instead.
 
 ## Heating faults
 

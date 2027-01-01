@@ -1,8 +1,12 @@
 // Add or edit a zone: name, icon, boost participation and its thermostats.
 import { LitElement, css, html } from "lit";
+import { repeat } from "lit/directives/repeat.js";
 import { base, forms, toggle } from "./styles.js";
 import { translator } from "./i18n.js";
-import { DOMAIN, callWS, clone, define, fire, thermostatName, toast } from "./util.js";
+import {
+  DOMAIN, callWS, clone, define, fire, thermostatName,
+  toast, beneath, isVirtual, takesTemperature } from "./util.js";
+import { temperatureFields } from "./temperatures.js";
 import "./dialog.js";
 
 class PresetScheduleZoneEditor extends LitElement {
@@ -26,21 +30,25 @@ class PresetScheduleZoneEditor extends LitElement {
     const zone = existing ? clone(existing) : {};
     delete zone.status;
     this._zone = {
-      icon: "mdi:home-thermometer", boost: true, thermostats: [], enabled: true, ...zone, name: zone.name || "",
+      icon: "mdi:home-thermometer", boost: true, thermostats: [], enabled: true, temperatures: {}, ...zone, name: zone.name || "",
     };
   }
 
   render() {
     if (!this._zone) return "";
     const { hass } = this;
-    const { t, fmt } = translator(hass);
+    const { t, fmt, preset } = translator(hass);
     const zone = this._zone;
     const owner = {};
     for (const z of this.data.zones) for (const id of z.thermostats) owner[id] = z;
     const term = this._search.trim().toLowerCase();
-    const climates = Object.keys(hass.states)
-      .filter((id) => id.startsWith("climate.") && (hass.states[id].attributes.preset_modes || []).length)
-      .map((id) => ({ id, name: thermostatName(hass, id) }))
+    const all = Object.keys(hass.states).filter((id) => id.startsWith("climate."));
+    // A device that a VTherm controls is left to the VTherm.
+    const driven = new Set(all.flatMap((id) => beneath(hass.states[id])));
+    const climates = all
+      .filter((id) => zone.thermostats.includes(id) || (!driven.has(id)
+        && ((hass.states[id].attributes.preset_modes || []).length || takesTemperature(hass.states[id]))))
+      .map((id) => ({ id, name: thermostatName(hass, id), virtual: isVirtual(hass.states[id]) }))
       .filter((c) => !term || c.id.includes(term) || c.name.toLowerCase().includes(term))
       .sort((a, b) => Number(zone.thermostats.includes(b.id)) - Number(zone.thermostats.includes(a.id))
         || a.name.localeCompare(b.name));
@@ -59,14 +67,21 @@ class PresetScheduleZoneEditor extends LitElement {
         <input type="search" placeholder=${t.search} aria-label=${t.search} .value=${this._search}
           @input=${(ev) => { this._search = ev.target.value; }}>
         <div class="pick-list">
-          ${climates.map((c) => {
+          ${repeat(climates, (c) => c.id, (c) => {
             const other = owner[c.id] && owner[c.id].id !== zone.id ? owner[c.id] : null;
             return html`<label class="pick ${other ? "taken" : ""}">
               <input type="checkbox" .checked=${zone.thermostats.includes(c.id)} ?disabled=${!!other}
                 @change=${(ev) => this._pick(c.id, ev.target.checked)}>
-              <span>${c.name}</span><small>${c.id}${other ? ` · ${fmt("in_zone", { zone: other.name })}` : ""}</small></label>`;
+              <span>${c.name}</span><small>${c.id}${c.virtual ? ` · ${t.virtual}` : ""}${other ? ` · ${fmt("in_zone", { zone: other.name })}` : ""}</small></label>`;
           })}
         </div>
+        ${zone.thermostats.some((id) => isVirtual(hass.states[id])) ? html`
+          <h3>${t.temperatures}</h3>
+          <p class="muted">${t.temperatures_zone_hint}</p>
+          ${temperatureFields({
+            values: zone.temperatures, fallback: this.data.settings.temperatures, preset,
+            unit: hass.config.unit_system.temperature, onChange: (temperatures) => this._set({ temperatures }),
+          })}` : ""}
         ${zone.id ? html`<button slot="footer" class="text danger" @click=${this._delete}>${t.delete_zone}</button>` : ""}
         <span slot="footer" class="spacer"></span>
         <button slot="footer" class="text" @click=${() => fire(this, "closed")}>${t.cancel}</button>

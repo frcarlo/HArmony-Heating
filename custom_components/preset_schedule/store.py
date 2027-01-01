@@ -9,12 +9,14 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from homeassistant.const import UnitOfTemperature
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 import voluptuous as vol
 
 from .const import (
+    DEFAULT_TEMPERATURES_F,
     MAX_EVENTS,
     PRESENCE_AUTO,
     PRESENCE_MODES,
@@ -42,6 +44,8 @@ class ScheduleStore:
         self.zones: dict[str, Zone] = {}
         self.boost = Boost()
         self.settings = Settings()
+        if hass.config.units.temperature_unit == UnitOfTemperature.FAHRENHEIT:
+            self.settings.temperatures = dict(DEFAULT_TEMPERATURES_F)
         self.active = False
         self.presence_mode = PRESENCE_AUTO
         self.records: dict[str, ThermostatRecord] = {}
@@ -62,7 +66,7 @@ class ScheduleStore:
             if "boost" in data:
                 self.boost = boost_from_dict(data["boost"])
             if "settings" in data:
-                self.settings = settings_from_dict(data["settings"])
+                self.settings = settings_from_dict(data["settings"], self.settings)
         except vol.Invalid as err:
             _LOGGER.error("Ignoring invalid stored boost or settings: %s", err)
         self.active = bool(data.get("active", False))
@@ -73,7 +77,11 @@ class ScheduleStore:
         for entity_id, raw in (runtime.get("records") or {}).items():
             since = dt_util.parse_datetime(raw["manual_since"]) if raw.get("manual_since") else None
             self.records[entity_id] = ThermostatRecord(
-                raw.get("last_applied"), since, raw.get("hvac_mode")
+                raw.get("last_applied"),
+                since,
+                raw.get("hvac_mode"),
+                raw.get("wanted"),
+                raw.get("temperature"),
             )
         self.events = list(runtime.get("events") or [])[:MAX_EVENTS]
 

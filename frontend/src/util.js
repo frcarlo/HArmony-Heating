@@ -100,6 +100,17 @@ export const thermostatName = (hass, entityId) => {
   return hass.states[entityId]?.attributes.friendly_name || entityId;
 };
 
+// The thermostats that a Versatile Thermostat controls.
+export const beneath = (state) => state?.attributes.vtherm_over_climate?.underlying_entities || [];
+
+// Without the plan's presets the scheduler sets temperatures instead (see virtual.py).
+export const isVirtual = (state) => {
+  const modes = state?.attributes.preset_modes || [];
+  return takesTemperature(state) && !beneath(state).length && !(modes.includes("eco") && modes.includes("comfort"));
+};
+
+export const takesTemperature = (state) => Boolean((state?.attributes.supported_features || 0) & 1);
+
 export const fire = (node, type, detail = {}) =>
   node.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
 

@@ -22,6 +22,7 @@ from .const import (
     PRESET_COMFORT,
     PRESET_ECO,
     PRESET_NONE,
+    PRESET_UNSET,
 )
 from .models import Boost, Zone, in_intervals, preset_at
 
@@ -61,12 +62,17 @@ class ThermostatRecord:
     manual_since: datetime | None = None
     # The mode it should be in, so a restart that loses it can be put right.
     hvac_mode: str | None = None
+    # Without presets: the temperature asked for, and the one the thermostat made of it.
+    wanted: float | None = None
+    temperature: float | None = None
 
-    def as_dict(self) -> dict[str, str | None]:
+    def as_dict(self) -> dict[str, Any]:
         return {
             "last_applied": self.last_applied,
             "manual_since": self.manual_since.isoformat() if self.manual_since else None,
             "hvac_mode": self.hvac_mode,
+            "wanted": self.wanted,
+            "temperature": self.temperature,
         }
 
 
@@ -74,6 +80,7 @@ class ThermostatRecord:
 HOLD_MANUAL = "manual"  # preset none, within the manual time
 HOLD_KEPT = "kept"  # frost or boost that someone else chose
 HOLD_UNAVAILABLE = "unavailable"
+HOLD_OFF = "off"  # without presets and not heating: the plan does not switch it on
 
 
 @dataclass(slots=True, frozen=True)
@@ -113,6 +120,8 @@ def decide(
         return Decision(hold=HOLD_UNAVAILABLE)
     if force:
         return Decision(preset=None if current == desired else desired)
+    if current == PRESET_UNSET:
+        return Decision(preset=desired)
     if current == PRESET_NONE:
         until = manual_until(record, manual_minutes)
         if until is None or now < until:

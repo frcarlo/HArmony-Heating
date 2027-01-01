@@ -65,9 +65,11 @@ class PresetScheduleZoneCard extends LitElement {
     const { hass } = this;
     const { t, fmt, preset, fault, health } = translator(hass);
     const attrs = hass.states[status.entity_id]?.attributes || {};
+    const shown = status.hold === "off" ? "off" : status.preset;
     const notes = [];
     if (!status.available) notes.push(t.unavailable);
     else if (status.hold === "manual") notes.push(status.until ? fmt("manual_until", { time: formatTime(hass, status.until) }) : t.preset.none);
+    else if (status.hold === "off") notes.push(t.stays_off);
     else if (status.hold === "kept") notes.push(t.kept);
     if (status.would_set) notes.push(fmt("would_set", { preset: preset(status.would_set) }));
     const device = status.fault?.health;
@@ -85,7 +87,7 @@ class PresetScheduleZoneCard extends LitElement {
           ${thermostatName(hass, status.entity_id)}</button>
         <span class="temp">${attrs.current_temperature != null ? `${attrs.current_temperature}°` : ""}${attrs.temperature != null
           ? html` <small>→ ${attrs.temperature}°</small>` : ""}</span>
-        <span class="badge p-${status.preset}">${preset(status.preset)}</span>
+        <span class="badge p-${shown}">${preset(shown)}</span>
         ${holds(status) ? html`
           <button class="icon small" title=${t.resume} aria-label=${t.resume}
             @click=${() => this._resume({ entity_id: status.entity_id })}><ha-icon icon="mdi:calendar-sync"></ha-icon></button>` : ""}

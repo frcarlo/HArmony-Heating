@@ -82,6 +82,7 @@ export const forms = css`
   input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--primary-color); }
   h3 { font-size: 15px; font-weight: 500; margin: 16px 0 8px; }
   .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px 16px; margin: 8px 0 12px; }
+  .form-grid.temperatures { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
   .pick-list {
     display: flex; flex-direction: column; height: 320px; overflow: auto; margin-top: 8px;
     border: 1px solid var(--divider-color); border-radius: 10px;

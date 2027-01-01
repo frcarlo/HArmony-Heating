@@ -13,6 +13,8 @@ ROOMS = [
     "Living room", "Kitchen", "Dining room", "Kids room 1", "Kids room 2",
     "Bedroom", "Office", "Bathroom", "Guest bath", "Hallway",
 ]
+# Thermostats without presets and without a VTherm above them.
+SIMPLE_ROOMS = ["Workshop", "Garage"]
 
 
 async def async_setup_platform(hass, config, async_add_entities, discovery_info=None) -> None:
@@ -20,6 +22,7 @@ async def async_setup_platform(hass, config, async_add_entities, discovery_info=
     for room in config.get("rooms", ROOMS):
         device = FakeDevice(room)
         entities += [device, FakeVTherm(room, device)]
+    entities += [FakeDevice(room, 21.0) for room in config.get("simple_rooms", SIMPLE_ROOMS)]
     async_add_entities(entities)
 
 
@@ -32,7 +35,10 @@ class FakeDevice(ClimateEntity):
     _attr_hvac_mode = HVACMode.HEAT
     _attr_target_temperature = 18.0
 
-    def __init__(self, room: str) -> None:
+    _attr_target_temperature_step = 0.5
+
+    def __init__(self, room: str, current: float | None = None) -> None:
+        self._attr_current_temperature = current
         self._attr_name = f"Device {room}"
         self._attr_unique_id = f"fake_device_{room}"
 
