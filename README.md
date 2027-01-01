@@ -12,6 +12,8 @@ It belongs to the HArmony family with [HArmony 3D](https://github.com/frcarlo/HA
 
 A sidebar panel shows each zone's week as a timeline, in steps of 15 minutes.
 
+![The panel with three zones, their weekly plans and thermostats](https://raw.githubusercontent.com/frcarlo/HArmony-Heating/main/docs/panel.png)
+
 ## Features
 
 - **Zones**: one plan for several thermostats (for example living room, dining room and kitchen).
@@ -51,9 +53,14 @@ counts as one without presets. One that has both but lacks `frost` or `boost` wo
 
 ## Installation
 
-HACS: add this repository as a custom repository (type *Integration*), install *HArmony Heating*, restart Home
-Assistant, then add the integration under *Settings → Devices & services*. Manually: copy
-`custom_components/preset_schedule` into your `config/custom_components` and restart.
+[![Open HArmony Heating in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=frcarlo&repository=HArmony-Heating&category=integration)
+
+1. Use the button, or search for *HArmony Heating* in HACS, and download it. If the search does not find it, add
+   `https://github.com/frcarlo/HArmony-Heating` in HACS as a custom repository of the type *Integration*.
+2. Restart Home Assistant.
+3. Add *HArmony Heating* under *Settings → Devices & services*.
+
+Without HACS: copy `custom_components/preset_schedule` into your `config/custom_components`, then go on with step 2.
 
 Then open **HArmony Heating** in the sidebar, add zones (or import schedule helpers), pick the thermostats of each
 zone, check the plans in dry run, and turn on **Control thermostats**.
