@@ -2,7 +2,7 @@
 import { LitElement, css, html } from "lit";
 import { base, toggle } from "./styles.js";
 import { translator } from "./i18n.js";
-import { DOMAIN, callWS, define, fire, formatTime, thermostatName } from "./util.js";
+import { DOMAIN, callWS, define, fire, formatDateTime, formatTime, thermostatName } from "./util.js";
 import "./week.js";
 
 const holds = (s) => s.hold === "manual" || s.hold === "kept";
@@ -63,13 +63,22 @@ class PresetScheduleZoneCard extends LitElement {
 
   _thermostat(status) {
     const { hass } = this;
-    const { t, fmt, preset, fault } = translator(hass);
+    const { t, fmt, preset, fault, health } = translator(hass);
     const attrs = hass.states[status.entity_id]?.attributes || {};
     const notes = [];
     if (!status.available) notes.push(t.unavailable);
     else if (status.hold === "manual") notes.push(status.until ? fmt("manual_until", { time: formatTime(hass, status.until) }) : t.preset.none);
     else if (status.hold === "kept") notes.push(t.kept);
     if (status.would_set) notes.push(fmt("would_set", { preset: preset(status.would_set) }));
+    const device = status.fault?.health;
+    const facts = [];
+    if (device) {
+      if (device.battery_low) facts.push(health("battery_low"));
+      if (device.battery != null) facts.push(health("battery", device.battery));
+      if (device.radio_bad) facts.push(health("radio_bad"));
+      if (device.link != null) facts.push(health("link", device.link));
+      if (device.last_seen) facts.push(health("last_seen", formatDateTime(hass, device.last_seen)));
+    }
     return html`
       <div class="thermostat ${status.available ? "" : "unavailable"}">
         <button class="name" @click=${() => fire(this, "hass-more-info", { entityId: status.entity_id })}>
@@ -81,6 +90,7 @@ class PresetScheduleZoneCard extends LitElement {
           <button class="icon small" title=${t.resume} aria-label=${t.resume}
             @click=${() => this._resume({ entity_id: status.entity_id })}><ha-icon icon="mdi:calendar-sync"></ha-icon></button>` : ""}
         ${status.fault ? html`<span class="note fault"><ha-icon icon="mdi:alert"></ha-icon>${fault(status.fault)}</span>` : ""}
+        ${facts.length ? html`<span class="note">${facts.join(" · ")}</span>` : ""}
         ${notes.length ? html`<span class="note">${notes.join(" · ")}</span>` : ""}
       </div>`;
   }

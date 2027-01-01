@@ -98,7 +98,15 @@
   "issues": {
     "not_heating": {
       "title": "{name} does not heat",
-      "description": "The thermostat `{entity_id}` asks for heat, but the device on the radiator does not follow. Switching it off and on did not help. Check the battery, the valve and the radio connection. This message disappears once it heats again."
+      "description": "The thermostat `{entity_id}` asks for heat, but the device on the radiator does not follow. Switching it off and on did not help. Battery and radio report no problem, as far as there are values. Check the valve and the settings of the device.\n\n- Battery: {battery}\n- Signal strength: {link}\n- Last contact: {last_seen}\n\nA “?” means that the device does not report the value or the sensor is disabled. This message disappears once it heats again."
+    },
+    "not_heating_battery": {
+      "title": "{name} does not heat: battery almost empty",
+      "description": "The thermostat `{entity_id}` asks for heat, but the device on the radiator does not follow. Its battery is almost empty: please replace it.\n\n- Battery: {battery}\n- Signal strength: {link}\n- Last contact: {last_seen}\n\nA “?” means that the device does not report the value or the sensor is disabled. This message disappears once it heats again."
+    },
+    "not_heating_radio": {
+      "title": "{name} does not heat: bad radio connection",
+      "description": "The thermostat `{entity_id}` asks for heat, but the device on the radiator is hard or impossible to reach. Check the radio connection, for example whether a Zigbee router nearby has failed, and whether the battery still has power.\n\n- Battery: {battery}\n- Signal strength: {link}\n- Last contact: {last_seen}\n\nA “?” means that the device does not report the value or the sensor is disabled. This message disappears once it heats again."
     }
   }
 }

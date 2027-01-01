@@ -62,6 +62,10 @@ FORGET_HOURS = 6
 FAULT_BELOW_TARGET = 0.5
 FAULT_SETPOINT = 1.0
 FAULT_VALVE = 50
+# Device behind a fault: battery in percent, Zigbee link quality (0-255), hours without a message.
+BATTERY_LOW = 15
+LINK_WEAK = 30
+SILENT_HOURS = 3
 
 EVENT_RESTORED = "restored"
 EVENT_REPAIRED = "repaired"

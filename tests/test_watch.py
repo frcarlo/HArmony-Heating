@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from freezegun.api import FrozenDateTimeFactory
-from homeassistant.const import EVENT_HOMEASSISTANT_STARTED, STATE_UNAVAILABLE
+from homeassistant.const import EVENT_HOMEASSISTANT_STARTED, STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import Context, CoreState, HomeAssistant, ServiceCall, State
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.setup import async_setup_component
@@ -120,9 +120,10 @@ def valve(state: str = "heat", **attrs: Any) -> State:
         (vtherm(), valve(temperature=15), "setpoint"),
         (vtherm(), valve(hvac_action="idle"), "not_heating"),
         (vtherm(valve_open_percent=10), valve(hvac_action="idle"), None),
-        # A thermostat that reports nothing about itself, or cannot be reached, proves nothing.
+        # A thermostat that reports nothing about itself proves nothing.
         (vtherm(), State(DEVICE, "heat", {"temperature": 24}), None),
-        (vtherm(), State(DEVICE, STATE_UNAVAILABLE), None),
+        (vtherm(), State(DEVICE, STATE_UNKNOWN), None),
+        (vtherm(), State(DEVICE, STATE_UNAVAILABLE), "unreachable"),
         (vtherm(), None, None),
         # No heat wanted.
         (vtherm("off"), valve("off"), None),

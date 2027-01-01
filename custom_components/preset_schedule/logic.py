@@ -135,6 +135,7 @@ WINDOW_OFF_REASON = "hvac_off_window_detection"
 
 FAULT_DEVICE_OFF = "device_off"  # the thermostat beneath is switched off
 FAULT_DEVICE_SETPOINT = "setpoint"  # it is set lower
+FAULT_UNREACHABLE = "unreachable"  # it cannot be reached
 FAULT_NOT_HEATING = "not_heating"  # it says it does not heat although the valve should be open
 
 
@@ -145,6 +146,7 @@ class Fault:
     reason: str
     want: float | None = None
     got: float | None = None
+    device: str | None = None
 
     def as_dict(self) -> dict[str, Any]:
         return {"reason": self.reason, "want": self.want, "got": self.got}
@@ -193,8 +195,13 @@ def rests(state: State) -> bool:
     return held_off(state) and not window_open(state) and reason != WINDOW_OFF_REASON
 
 
-def find_fault(state: State, devices: list[State | None]) -> Fault | None:
-    """Whether a thermostat wants heat that one of the thermostats beneath it does not give."""
+def find_fault(
+    state: State, devices: list[State | None], hysteresis: dict[str, float] | None = None
+) -> Fault | None:
+    """Whether a thermostat wants heat that one of the thermostats beneath it does not give.
+
+    ``hysteresis``: how far the room must be below the target before a device starts to heat.
+    """
     target = _number(state.attributes.get("temperature"))
     current = _number(state.attributes.get("current_temperature"))
     if state.state != HVAC_HEAT or target is None or current is None:
@@ -205,17 +212,24 @@ def find_fault(state: State, devices: list[State | None]) -> Fault | None:
         return None
     valve = _number(state.attributes.get("valve_open_percent"))
     for device in devices:
-        if device is None or not usable(device):
+        if device is None:
+            continue
+        name = device.entity_id
+        if device.state == STATE_UNAVAILABLE:
+            return Fault(FAULT_UNREACHABLE, device=name)
+        if not usable(device):
             continue
         if device.state == HVAC_OFF:
-            return Fault(FAULT_DEVICE_OFF)
+            return Fault(FAULT_DEVICE_OFF, device=name)
         setpoint = _number(device.attributes.get("temperature"))
         if setpoint is not None and setpoint < target - FAULT_SETPOINT:
-            return Fault(FAULT_DEVICE_SETPOINT, target, setpoint)
+            return Fault(FAULT_DEVICE_SETPOINT, target, setpoint, name)
         if (
             valve is not None
             and valve >= FAULT_VALVE
             and device.attributes.get("hvac_action") in ("idle", "off")
+            # Within its hysteresis the device is right to wait.
+            and round(target - current, 2) > (hysteresis or {}).get(name, 0)
         ):
-            return Fault(FAULT_NOT_HEATING, valve)
+            return Fault(FAULT_NOT_HEATING, valve, device=name)
     return None

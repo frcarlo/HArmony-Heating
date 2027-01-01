@@ -93,7 +93,14 @@ no window open and VTherm's safety mode off. Then one of these is a fault:
 
 - the thermostat beneath it is off,
 - its target is more than 1° below the VTherm's,
-- the valve is asked to open 50 % or more, but the thermostat beneath it reports that it is not heating.
+- the thermostat beneath it cannot be reached (it is only reported, as switching cannot reach it either),
+- the valve is asked to open 50 % or more, but the thermostat beneath it reports that it is not heating. If the device has
+  a hysteresis that Home Assistant knows (Sonoff TRVZB: *temperature accuracy*), the room must be further below the target
+  than that.
+
+The panel and the message under *Repairs* show the battery, signal strength and last contact of the device and say when
+one of them is the likely cause. They come from the other entities of the device. Zigbee2MQTT and ZHA keep the sensors for
+link quality and last contact disabled; enable them on the device's page to have them checked.
 
 This needs a VTherm of the type *over climate*. The repair switches the VTherm off, waits 25 seconds and switches it back
 to the mode it had. The next try is at the earliest 30 minutes later, after the third try 2 hours. A thermostat that

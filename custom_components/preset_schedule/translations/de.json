@@ -98,7 +98,15 @@
   "issues": {
     "not_heating": {
       "title": "{name} heizt nicht",
-      "description": "Der Thermostat `{entity_id}` fordert Wärme an, aber das Gerät am Heizkörper macht nicht mit. Aus- und Einschalten hat nicht geholfen. Prüfe Batterie, Ventil und Funkverbindung. Die Meldung verschwindet, sobald wieder geheizt wird."
+      "description": "Der Thermostat `{entity_id}` fordert Wärme an, aber das Gerät am Heizkörper macht nicht mit. Aus- und Einschalten hat nicht geholfen. Batterie und Funk melden kein Problem, soweit Werte da sind. Prüfe das Ventil und die Einstellungen des Geräts.\n\n- Batterie: {battery}\n- Signalstärke: {link}\n- Letzter Kontakt: {last_seen}\n\nEin „?“ heißt, dass das Gerät den Wert nicht meldet oder der Sensor deaktiviert ist. Die Meldung verschwindet, sobald wieder geheizt wird."
+    },
+    "not_heating_battery": {
+      "title": "{name} heizt nicht: Batterie fast leer",
+      "description": "Der Thermostat `{entity_id}` fordert Wärme an, aber das Gerät am Heizkörper macht nicht mit. Seine Batterie ist fast leer: Bitte wechseln.\n\n- Batterie: {battery}\n- Signalstärke: {link}\n- Letzter Kontakt: {last_seen}\n\nEin „?“ heißt, dass das Gerät den Wert nicht meldet oder der Sensor deaktiviert ist. Die Meldung verschwindet, sobald wieder geheizt wird."
+    },
+    "not_heating_radio": {
+      "title": "{name} heizt nicht: Funkverbindung schlecht",
+      "description": "Der Thermostat `{entity_id}` fordert Wärme an, aber das Gerät am Heizkörper ist schlecht oder gar nicht zu erreichen. Prüfe die Funkverbindung, zum Beispiel ob ein Zigbee-Router in der Nähe ausgefallen ist, und ob die Batterie noch Strom liefert.\n\n- Batterie: {battery}\n- Signalstärke: {link}\n- Letzter Kontakt: {last_seen}\n\nEin „?“ heißt, dass das Gerät den Wert nicht meldet oder der Sensor deaktiviert ist. Die Meldung verschwindet, sobald wieder geheizt wird."
     }
   }
 }

@@ -41,7 +41,8 @@ from .const import (
     RETRY_MINUTES,
     RETRY_SHORT_COUNT,
 )
-from .logic import HVAC_OFF, Fault, beneath, find_fault, held_off, rests, usable
+from .health import Health, device_health, hysteresis
+from .logic import FAULT_UNREACHABLE, HVAC_OFF, Fault, beneath, find_fault, held_off, rests, usable
 
 if TYPE_CHECKING:
     from .engine import ScheduleEngine
@@ -281,13 +282,21 @@ class HeatingWatch:
         if not usable(state):
             return
         assert state is not None
-        fault = find_fault(state, [self.hass.states.get(e) for e in beneath(state)])
+        devices = beneath(state)
+        fault = find_fault(
+            state,
+            [self.hass.states.get(e) for e in devices],
+            {e: hysteresis(self.hass, e) for e in devices},
+        )
         active = self.faults.get(entity_id)
         if fault is None:
             if active:
                 self._cleared(entity_id, active)
         elif active:
+            back = active.fault.reason == FAULT_UNREACHABLE != fault.reason
             active.fault = fault
+            if back:
+                self._schedule(entity_id, FAULT_MINUTES * 60, self._due)
         else:
             now = dt_util.utcnow()
             tries = self._tries.get(entity_id)
@@ -320,19 +329,18 @@ class HeatingWatch:
             self.engine.async_notify()
             return
         active.confirmed = True
+        if active.fault.reason == FAULT_UNREACHABLE:
+            # Switching cannot reach it either.
+            self._report(entity_id, active)
+            self._schedule(entity_id, RETRY_MINUTES * 60, self._due)
+            self.engine.async_notify()
+            return
         if active.attempts and not active.failed:
             active.failed = True
             _LOGGER.warning("%s still does not heat after switching it off and on", entity_id)
             self._log(entity_id, EVENT_FAILED, active.fault)
-            ir.async_create_issue(
-                self.hass,
-                DOMAIN,
-                self._issue_id(entity_id),
-                is_fixable=False,
-                severity=ir.IssueSeverity.WARNING,
-                translation_key="not_heating",
-                translation_placeholders={"name": self._name(entity_id), "entity_id": entity_id},
-            )
+        if active.failed:
+            self._report(entity_id, active)
         if self._allowed(entity_id):
             wait = self._wait(entity_id)
             if wait > 0:
@@ -340,6 +348,36 @@ class HeatingWatch:
             else:
                 await self._async_repair(entity_id, active)
         self.engine.async_notify()
+
+    @callback
+    def _report(self, entity_id: str, active: ActiveFault) -> None:
+        """Create the repair issue, or bring its battery and radio values up to date."""
+        health = self._health(active)
+        if health.battery_low:
+            key = "not_heating_battery"
+        elif health.radio_bad:
+            key = "not_heating_radio"
+        else:
+            key = "not_heating"
+        seen = dt_util.as_local(health.last_seen) if health.last_seen else None
+        ir.async_create_issue(
+            self.hass,
+            DOMAIN,
+            self._issue_id(entity_id),
+            is_fixable=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key=key,
+            translation_placeholders={
+                "name": self._name(entity_id),
+                "entity_id": entity_id,
+                "battery": f"{health.battery} %" if health.battery is not None else "?",
+                "link": f"{health.link} / 255" if health.link is not None else "?",
+                "last_seen": seen.strftime("%Y-%m-%d %H:%M") if seen else "?",
+            },
+        )
+
+    def _health(self, active: ActiveFault) -> Health:
+        return device_health(self.hass, active.fault.device) if active.fault.device else Health()
 
     def _wait(self, entity_id: str) -> float:
         """Seconds until the next repair is allowed."""
@@ -441,4 +479,6 @@ class HeatingWatch:
                 return None
             return {"reason": "lost", "want": None, "got": None, "since": None, "attempts": 0}
         active = self.faults.get(entity_id)
-        return active.as_dict() if active and active.confirmed else None
+        if active is None or not active.confirmed:
+            return None
+        return {**active.as_dict(), "health": self._health(active).as_dict()}

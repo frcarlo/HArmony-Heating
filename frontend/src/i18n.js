@@ -67,8 +67,16 @@ export const TEXT = {
     fault: {
       lost: "switched off by a restart",
       device_off: "device is off",
+      unreachable: "device cannot be reached",
       setpoint: "device is set to {got}° instead of {want}°",
       not_heating: "device does not heat, valve should be {want} % open",
+    },
+    health: {
+      battery: "Battery {value} %",
+      battery_low: "Battery almost empty",
+      link: "Signal {value} of 255",
+      last_seen: "Last contact {value}",
+      radio_bad: "Bad radio connection",
     },
     log: "Heating faults",
     log_hint: "What was found and repaired.",
@@ -147,8 +155,16 @@ export const TEXT = {
     fault: {
       lost: "nach einem Neustart aus",
       device_off: "Gerät ist aus",
+      unreachable: "Gerät ist nicht erreichbar",
       setpoint: "Gerät steht auf {got}° statt {want}°",
       not_heating: "Gerät heizt nicht, Ventil soll {want} % offen sein",
+    },
+    health: {
+      battery: "Batterie {value} %",
+      battery_low: "Batterie fast leer",
+      link: "Signal {value} von 255",
+      last_seen: "Letzter Kontakt {value}",
+      radio_bad: "Funkverbindung schlecht",
     },
     log: "Heizstörungen",
     log_hint: "Was erkannt und behoben wurde.",
@@ -174,6 +190,7 @@ export const translator = (hass) => {
     t,
     fmt: (key, values = {}) => fill(t[key] ?? key, values),
     fault,
+    health: (key, value) => fill(t.health[key], { value }),
     event: (e) => fill(t.event[e.kind] ?? e.kind, { fault: e.reason ? fault(e) : "" }),
     preset: (preset) => t.preset[preset] || preset || "–",
   };
