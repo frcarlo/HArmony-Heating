@@ -3,7 +3,7 @@
 Weekly heating plans for Home Assistant that switch thermostat **presets** per zone instead of setting
 temperatures. It was made for [Versatile Thermostat](https://github.com/jmcollin78/versatile_thermostat) (VTherm),
 where the temperatures live in the thermostat's presets (`frost`, `eco`, `comfort`, `boost`) and a plan only has to
-say which preset is on. It works with any `climate` entity that has preset modes.
+say which preset is on. VTherm is not required: see [Requirements](#requirements).
 
 It belongs to the HArmony family with [HArmony 3D](https://github.com/frcarlo/HArmony-3D) and
 [HArmony Strategy](https://github.com/frcarlo/ha-auto-dashboard), and works without them. Up to version 0.3.0 it was called
@@ -34,6 +34,18 @@ A sidebar panel shows each zone's week as a timeline, in steps of 15 minutes.
   with an existing automation before switching over.
 - **Import from schedule helpers**: each `schedule` helper becomes a zone (inside a block comfort, outside eco), and
   one helper can become the boost window.
+
+## Requirements
+
+Versatile Thermostat is recommended, but **not required**. The thermostats (`climate` entities) need presets:
+
+| What you want | What the thermostat needs |
+| --- | --- |
+| Weekly plan, boost window, away | The presets the plan uses, named exactly `frost`, `eco`, `comfort` and `boost`. A preset it does not have cannot be set. |
+| Manual changes are noticed and end after a set time | It switches to preset `none` when the temperature is changed by hand, as VTherm does. |
+| Heating faults and their repair | A Versatile Thermostat of the type *over climate*. |
+
+Thermostats without presets cannot be used directly. Put a Versatile Thermostat on top of them and add that one to the zone.
 
 ## Installation
 
