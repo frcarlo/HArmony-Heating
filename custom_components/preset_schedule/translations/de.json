@@ -107,6 +107,10 @@
     "not_heating_radio": {
       "title": "{name} heizt nicht: Funkverbindung schlecht",
       "description": "Der Thermostat `{entity_id}` fordert Wärme an, aber das Gerät am Heizkörper ist schlecht oder gar nicht zu erreichen. Prüfe die Funkverbindung, zum Beispiel ob ein Zigbee-Router in der Nähe ausgefallen ist, und ob die Batterie noch Strom liefert.\n\n- Batterie: {battery}\n- Signalstärke: {link}\n- Letzter Kontakt: {last_seen}\n\nEin „?“ heißt, dass das Gerät den Wert nicht meldet oder der Sensor deaktiviert ist. Die Meldung verschwindet, sobald wieder geheizt wird."
+    },
+    "not_heating_own_sensor": {
+      "title": "{name} heizt nicht: Gerät misst am Heizkörper",
+      "description": "Der Thermostat `{entity_id}` fordert Wärme an, aber das Gerät am Heizkörper misst selbst {measured}° und ist auf {target}° eingestellt. Deshalb hört es auf zu heizen, obwohl der Raum kälter ist. Aus- und Einschalten hilft hier nicht.\n\nLass das Gerät die Raumtemperatur verwenden. Beim Sonoff TRVZB stellst du *Temperature sensor* auf `remote_temperature`, und der Versatile Thermostat muss die Raumtemperatur an das Gerät senden. Kann das Gerät das nicht, passe seine Temperaturkalibrierung an.\n\nDie Meldung verschwindet, sobald wieder geheizt wird."
     }
   }
 }

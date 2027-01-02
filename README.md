@@ -131,6 +131,10 @@ no window open and VTherm's safety mode off. Then one of these is a fault:
   a hysteresis that Home Assistant knows (Sonoff TRVZB: *temperature accuracy*), the room must be further below the target
   than that.
 
+One case is reported but not switched: the device closes because its own sensor at the warm radiator has reached the
+target, while the room is still colder. Let the device use the room temperature then (Sonoff TRVZB: set *Temperature
+sensor* to `remote_temperature` and have the VTherm send the room temperature to it).
+
 The panel and the message under *Repairs* show the battery, signal strength and last contact of the device and say when
 one of them is the likely cause. They come from the other entities of the device. Zigbee2MQTT and ZHA keep the sensors for
 link quality and last contact disabled; enable them on the device's page to have them checked.

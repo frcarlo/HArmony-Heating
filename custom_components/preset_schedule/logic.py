@@ -145,6 +145,7 @@ WINDOW_OFF_REASON = "hvac_off_window_detection"
 FAULT_DEVICE_OFF = "device_off"  # the thermostat beneath is switched off
 FAULT_DEVICE_SETPOINT = "setpoint"  # it is set lower
 FAULT_UNREACHABLE = "unreachable"  # it cannot be reached
+FAULT_OWN_SENSOR = "own_sensor"  # the same, as its own sensor at the radiator is warm enough
 FAULT_NOT_HEATING = "not_heating"  # it says it does not heat although the valve should be open
 
 
@@ -240,5 +241,8 @@ def find_fault(
             # Within its hysteresis the device is right to wait.
             and round(target - current, 2) > (hysteresis or {}).get(name, 0)
         ):
+            own = _number(device.attributes.get("current_temperature"))
+            if own is not None and setpoint is not None and own >= setpoint:
+                return Fault(FAULT_OWN_SENSOR, setpoint, own, name)
             return Fault(FAULT_NOT_HEATING, valve, device=name)
     return None

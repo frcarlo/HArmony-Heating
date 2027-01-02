@@ -74,6 +74,7 @@ export const TEXT = {
       device_off: "device is off",
       unreachable: "device cannot be reached",
       setpoint: "device is set to {got}° instead of {want}°",
+      own_sensor: "device measures {got}° itself and stops heating at {want}°",
       not_heating: "device does not heat, valve should be {want} % open",
     },
     health: {
@@ -167,6 +168,7 @@ export const TEXT = {
       device_off: "Gerät ist aus",
       unreachable: "Gerät ist nicht erreichbar",
       setpoint: "Gerät steht auf {got}° statt {want}°",
+      own_sensor: "Gerät misst selbst {got}° und hört bei {want}° auf zu heizen",
       not_heating: "Gerät heizt nicht, Ventil soll {want} % offen sein",
     },
     health: {

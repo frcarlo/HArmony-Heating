@@ -42,12 +42,26 @@ from .const import (
     RETRY_SHORT_COUNT,
 )
 from .health import Health, device_health, hysteresis
-from .logic import FAULT_UNREACHABLE, HVAC_OFF, Fault, beneath, find_fault, held_off, rests, usable
+from .logic import (
+    FAULT_OWN_SENSOR,
+    FAULT_UNREACHABLE,
+    HVAC_OFF,
+    Fault,
+    beneath,
+    find_fault,
+    held_off,
+    rests,
+    usable,
+)
 
 if TYPE_CHECKING:
     from .engine import ScheduleEngine
 
 _LOGGER = logging.getLogger(__name__)
+
+# Only reported: a device that cannot be reached cannot be switched, and one that closes because of
+# its own sensor does so again after switching.
+NOT_SWITCHED = (FAULT_UNREACHABLE, FAULT_OWN_SENSOR)
 
 
 @dataclass(slots=True)
@@ -293,7 +307,7 @@ class HeatingWatch:
             if active:
                 self._cleared(entity_id, active)
         elif active:
-            back = active.fault.reason == FAULT_UNREACHABLE != fault.reason
+            back = active.fault.reason in NOT_SWITCHED and fault.reason not in NOT_SWITCHED
             active.fault = fault
             if back:
                 self._schedule(entity_id, FAULT_MINUTES * 60, self._due)
@@ -329,8 +343,7 @@ class HeatingWatch:
             self.engine.async_notify()
             return
         active.confirmed = True
-        if active.fault.reason == FAULT_UNREACHABLE:
-            # Switching cannot reach it either.
+        if active.fault.reason in NOT_SWITCHED:
             self._report(entity_id, active)
             self._schedule(entity_id, RETRY_MINUTES * 60, self._due)
             self.engine.async_notify()
@@ -353,7 +366,11 @@ class HeatingWatch:
     def _report(self, entity_id: str, active: ActiveFault) -> None:
         """Create the repair issue, or bring its battery and radio values up to date."""
         health = self._health(active)
-        if health.battery_low:
+        fault = active.fault
+        own = fault.reason == FAULT_OWN_SENSOR
+        if own:
+            key = "not_heating_own_sensor"
+        elif health.battery_low:
             key = "not_heating_battery"
         elif health.radio_bad:
             key = "not_heating_radio"
@@ -373,6 +390,7 @@ class HeatingWatch:
                 "battery": f"{health.battery} %" if health.battery is not None else "?",
                 "link": f"{health.link} / 255" if health.link is not None else "?",
                 "last_seen": seen.strftime("%Y-%m-%d %H:%M") if seen else "?",
+                **({"measured": f"{fault.got:g}", "target": f"{fault.want:g}"} if own else {}),
             },
         )
 

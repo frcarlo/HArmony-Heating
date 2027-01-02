@@ -119,6 +119,9 @@ def valve(state: str = "heat", **attrs: Any) -> State:
         (vtherm(), valve("off"), "device_off"),
         (vtherm(), valve(temperature=15), "setpoint"),
         (vtherm(), valve(hvac_action="idle"), "not_heating"),
+        (vtherm(), valve(hvac_action="idle", current_temperature=23.9), "not_heating"),
+        (vtherm(), valve(hvac_action="idle", current_temperature=25.5), "own_sensor"),
+        (vtherm(), valve(current_temperature=25.5), None),
         (vtherm(valve_open_percent=10), valve(hvac_action="idle"), None),
         # A thermostat that reports nothing about itself proves nothing.
         (vtherm(), State(DEVICE, "heat", {"temperature": 24}), None),
@@ -518,3 +521,33 @@ async def test_state_reaches_the_panel(
     assert state["events"] == []
     fault = state["thermostats"][VT]["fault"]
     assert (fault["reason"], fault["attempts"]) == ("device_off", 1)
+
+
+async def test_own_sensor_is_reported_but_not_switched(
+    hass: HomeAssistant, hass_storage, house: FakeHouse, freezer: FrozenDateTimeFactory
+) -> None:
+    entry = await setup(hass, hass_storage, zones=[ZONE])
+    await advance(hass, freezer, seconds=3)
+
+    def write(action: str, current: float) -> None:
+        hass.states.async_set(
+            DEVICE, "heat", {"temperature": 21, "hvac_action": action, "current_temperature": current}
+        )
+
+    write("idle", 25.5)
+    await hass.async_block_till_done()
+    await advance(hass, freezer, minutes=4)
+    assert issue(hass) is None
+    for _ in range(3):
+        await advance(hass, freezer, minutes=31)
+    assert house.modes == []
+    found = issue(hass)
+    assert found.translation_key == "not_heating_own_sensor"
+    assert (found.translation_placeholders["measured"], found.translation_placeholders["target"]) == ("25.5", "21")
+    assert entry.runtime_data.watch.status(VT)["reason"] == "own_sensor"
+    # Still not heating when its own sensor is cold: now switching is worth a try, after the usual time.
+    write("idle", 19)
+    await hass.async_block_till_done()
+    assert house.modes == []
+    await advance(hass, freezer, minutes=5, seconds=1)
+    assert house.modes == ["off"]

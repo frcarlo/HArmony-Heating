@@ -107,6 +107,10 @@
     "not_heating_radio": {
       "title": "{name} does not heat: bad radio connection",
       "description": "The thermostat `{entity_id}` asks for heat, but the device on the radiator is hard or impossible to reach. Check the radio connection, for example whether a Zigbee router nearby has failed, and whether the battery still has power.\n\n- Battery: {battery}\n- Signal strength: {link}\n- Last contact: {last_seen}\n\nA “?” means that the device does not report the value or the sensor is disabled. This message disappears once it heats again."
+    },
+    "not_heating_own_sensor": {
+      "title": "{name} does not heat: the device measures at the radiator",
+      "description": "The thermostat `{entity_id}` asks for heat, but the device on the radiator measures {measured}° itself and is set to {target}°, so it stops heating. The room is colder than that. Switching it off and on does not help.\n\nLet the device use the temperature of the room. On a Sonoff TRVZB, set *Temperature sensor* to `remote_temperature`, and have the Versatile Thermostat send the room temperature to the device. If the device cannot do that, adjust its temperature calibration.\n\nThis message disappears once it heats again."
     }
   }
 }
